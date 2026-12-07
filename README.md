@@ -112,8 +112,22 @@ A few more rules on USDC deals:
   - the confirmation wrote an order, and the relayer paid
     [0.5 USDC to the show's wallet on Base](https://sepolia.basescan.org/tx/0x355c6a7d8527d2fc99f7534d78aca78d7a51c6fde8936e496c59f85bbc912032).
 - After every step, the books on both chains were checked against each other.
-- The refund path was run on its own: refunding before the date is refused (`ReadEscrow:too-early`), then the refund
-  goes through after the date.
+- The refund path was run on its own:
+  - refunding before the date is refused (`ReadEscrow:too-early`);
+  - after the date, the relayer can no longer settle (`ReadEscrow:refund-time`);
+  - [0.25 USDC goes back](https://sepolia.basescan.org/tx/0x3b3ced077638f4cb42b6c71a4461b072a7443431dc81547da15c19dace4525db) to the sponsor;
+  - a second refund is refused (`ReadEscrow:empty`).
+
+**Bradbury testnet (Phase 3)**, [`0x59e0…1803`](https://scan.bradbury.genlayer.com/address/0x59e0cf63b0797a5B93f9aE23852519dB79821803),
+deployed by 5/5 validators. The same ReadEscrow on Base serves both networks: each escrow names its own court. On five
+Bradbury validators (record in [`docs/bradbury/v2-run.json`](docs/bradbury/v2-run.json)):
+
+- a binding to other terms was refused 5/5;
+- the binding to the escrow was accepted;
+- episode 1 was DELIVERED and episode 2 was refused (`points_missing`);
+- the confirmation re-read the episode and wrote an order;
+- the relayer paid [0.25 USDC on Base](https://sepolia.basescan.org/tx/0x96f86a198c034dddd2789bc798969d98b4c8dc5a60249d1f3901be82e67c1e9b);
+- the books on both chains matched.
 
 ## Why GenLayer
 

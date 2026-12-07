@@ -4,6 +4,23 @@
       "name": "refund before refundAfter",
       "at": "2026-12-07T14:28:56.754Z",
       "refused": "ReadEscrow:too-early"
+    },
+    {
+      "name": "settle after refundAfter",
+      "at": "2026-12-07T15:31:24.329Z",
+      "refused": "ReadEscrow:refund-time"
+    },
+    {
+      "name": "refund",
+      "at": "2026-12-07T15:31:25.608Z",
+      "tx": "0x3b3ced077638f4cb42b6c71a4461b072a7443431dc81547da15c19dace4525db",
+      "returned": "250000",
+      "balance_left": "0"
+    },
+    {
+      "name": "refund twice",
+      "at": "2026-12-07T15:31:25.762Z",
+      "refused": "ReadEscrow:empty"
     }
   ],
   "deal": {

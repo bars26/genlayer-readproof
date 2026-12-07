@@ -32,7 +32,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
     rpc: "https://rpc.testnet-chain.genlayer.com",
     readRpc: "https://rpc.bradbury.genlayer.com",
     explorer: "https://scan.bradbury.genlayer.com",
-    contract: process.env.NEXT_PUBLIC_BRADBURY_CONTRACT || "",
+    contract: process.env.NEXT_PUBLIC_BRADBURY_CONTRACT || "0x59e0cf63b0797a5B93f9aE23852519dB79821803",
     faucet: "https://testnet-faucet.genlayer.foundation",
     rateLimited: false,
   },
