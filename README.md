@@ -4,8 +4,8 @@
 
 <img src="frontend/public/favicon.svg" alt="ReadProof logo" width="80" align="right" />
 
-**Host-read podcast sponsorships, escrowed in GEN and paid when the read is in the episode, checked by GenLayer
-validators against the show's own feed, Apple's directory and the episode's transcript.**
+**Host-read podcast sponsorships, escrowed in GEN on GenLayer or in USDC on Base, and paid when the read is in the
+episode, checked by GenLayer validators against the show's own feed, Apple's directory and the episode's transcript.**
 
 Independent podcasts sell host-read ads on trust: a sponsor pays an invoice and checks by listening, a show waits 30
 to 90 days to be paid, and neither can prove much about the other. Yet most podcast hosts now publish a transcript
@@ -47,6 +47,73 @@ sponsor is named; then book reads or submit an episode with MetaMask on GenLayer
 (`node scripts/verify-code.mjs 0xe22705C4D38ce2dd6df160F650770606F3851042` checks it is byte-identical to `contracts/read_proof.py`).
 The v1 run below used [`0xB813297AbF3Ec4fDe08663EE6520F746cc983eDe`](https://explorer-studio.genlayer.com/address/0xB813297AbF3Ec4fDe08663EE6520F746cc983eDe),
 deployed from commit `aa5c52c`; what changed in v1.1 is under [v1.1: review fixes](#v11-review-fixes).
+
+## v2: paid in USDC on Base, judged on GenLayer
+
+Sponsors pay podcasts in dollars, not in GEN. v2 lets a sponsor keep the money in **USDC on Base** while GenLayer stays
+the judge, with no trusted party between the two chains.
+
+**[`ReadEscrow`](evm/src/ReadEscrow.sol)** on Base Sepolia
+([`0xd9ee…8f29`](https://sepolia.basescan.org/address/0xd9ee1e081740c824f52552ce9c14e1be828d8f29), Foundry tests in
+[`evm/test`](evm/test/ReadEscrow.t.sol)) holds each deal's whole budget. When a sponsor opens a deal, it fixes:
+
+- the **court**: the ReadProof contract allowed to rule on it;
+- the **relayer**;
+- a **hash of the exact terms**: feed, Apple id, brand, code, talking points, window and survival;
+- the **price** and the number of **slots**;
+- a **refund date**.
+
+The relayer can do one thing: `settle(id, order, to, amount)`. Each order is paid **once**, for **at most the price**,
+and only **before the refund date**. After the refund date, anyone can call `refund`, and what is left goes back to
+the sponsor only.
+
+**`open_escrow_deal`** binds that escrow on GenLayer. Every validator reads `ReadEscrow.deals(id)` from Base with an
+`eth_call` and must get exactly the same answer. The binding is refused unless the escrow:
+
+- was opened by the caller;
+- names this contract as its court;
+- commits to these terms (`terms_hash`);
+- is fully funded and has paid nothing yet;
+- stays funded until every read can be confirmed: the window, then 14 days for submissions, then the survival period,
+  then 7 days to settle.
+
+One escrow funds one deal.
+
+After that, the deal works exactly as a GEN deal: reads, disputes, confirmation and the wallet the feed declares.
+Where a GEN deal would credit GEN, a USDC deal writes an **order** (`get_orders`):
+
+- the price, to the show's wallet;
+- 10% of the price, to a disputer whose dispute is upheld.
+
+The relayer carries each order to `ReadEscrow.settle`. In the app this happens at `/api/relay`, which anyone can
+trigger. The relayer **cannot redirect or inflate a payment**, because the escrow caps every payment. It can only
+**delay** one, and if it never acts, the sponsor's refund takes everything back.
+
+A few more rules on USDC deals:
+
+- A dispute stakes **0.05 GEN**, since it is paid on GenLayer.
+- No read is ordered within 2 days of the refund date (`escrow_returning`).
+- A deal may be **feed-only**, with no Apple id, for shows that are not on Apple.
+
+**Live, end to end** ([REPRODUCTION-v2](docs/REPRODUCTION-v2.md), Studio
+[`0xeEEC…7774`](https://explorer-studio.genlayer.com/address/0xeEECd1f439A114005A004a615b37313965237774)):
+
+- **Podnews Daily** (a real show) was bound to its escrow. The binding was refused in four cases:
+  - other terms than the escrow committed to;
+  - another sponsor binding it;
+  - an escrow already in use;
+  - a refund date that is too early.
+- Two real Gamut reads were delivered and a listener's dispute was dismissed. At confirmation the price **waits**,
+  because Podnews declares no wallet; Base still holds the full 1 USDC.
+- The **ReadProof demo show**, a test feed in [`docs/demo-feed`](docs/demo-feed/feed.xml) that declares a wallet, was
+  bound to a second escrow:
+  - episode 1 was DELIVERED;
+  - episode 2 was refused, because a talking point is missing;
+  - the confirmation wrote an order, and the relayer paid
+    [0.5 USDC to the show's wallet on Base](https://sepolia.basescan.org/tx/0x355c6a7d8527d2fc99f7534d78aca78d7a51c6fde8936e496c59f85bbc912032).
+- After every step, the books on both chains were checked against each other.
+- The refund path was run on its own: refunding before the date is refused (`ReadEscrow:too-early`), then the refund
+  goes through after the date.
 
 ## Why GenLayer
 
@@ -151,6 +218,18 @@ node scripts/verify-code.mjs <address>
 cd frontend && npm install && npm run dev                 # the app on localhost:3000
 ```
 
+v2 (USDC on Base Sepolia; keys in `~/.config/genlayer-demos`, see `scripts/base.mjs`):
+
+```bash
+cd evm && forge test && cd ..                             # ReadEscrow
+node scripts/deploy-escrow.mjs                            # ReadEscrow on Base Sepolia -> deployments.json
+node scripts/deploy.mjs                                   # ReadProof v2 on Studio, bound to that ReadEscrow
+DEMO_FEED=<feed url> node scripts/demo-v2.mjs             # the live run (resumable); writes docs/v2-run.json
+node scripts/refund-demo.mjs                              # twice, an hour apart: the refund path
+python scripts/bradbury_source.py && node scripts/deploy-bradbury.mjs   # Bradbury testnet (Phase 3)
+node scripts/reproduction-v2.mjs                          # renders docs/REPRODUCTION-v2.md
+```
+
 ## Limits
 
 - A show must publish transcripts in its feed. Shows whose ads are inserted dynamically (not read into the episode
@@ -160,7 +239,9 @@ cd frontend && npm install && npm run dev                 # the app on localhost
 - Apple's lookup returns a show's 200 latest episodes: an older episode cannot be matched (`apple_missing`).
 - The read is checked as text, not audio: what the transcript says is what is judged. A show could edit its
   transcript; Apple's record pins the date, and the survival recheck uses the same transcript URL.
-- Shows do not declare GenLayer wallets in their feeds yet, so prices are held; the claim path is covered by the tests.
-- GenLayer Studio. The source carries the Bradbury header switch used by our other contracts.
+- Shows do not declare wallets in their feeds yet, so real shows' prices are held; the paid path is shown on our own
+  test feed, which declares one.
+- USDC deals trust the relayer for liveness only: it cannot pay anyone but an order's recipient or more than the
+  price, and the sponsor's refund ends its role. Validators read Base Sepolia through the public RPC.
 
 Feeds, transcripts and episode metadata are the shows' own and Apple's public directory data, read as published.
