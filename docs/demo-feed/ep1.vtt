@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:08.000
+Welcome back to the ReadProof demo show. Today we talk about how small teams ship note taking apps.
+
+2
+00:00:08.000 --> 00:00:16.000
+Before we start, this episode is sponsored by Lumen Notes. Lumen Notes keeps your notes in sync even when you are offline,
+
+3
+00:00:16.000 --> 00:00:24.000
+and everything you write is end-to-end encrypted, so only you can read it. Try it free and use code LUMEN20 for twenty percent off.
+
+4
+00:00:24.000 --> 00:00:34.000
+Thanks to Lumen Notes for supporting the show. Now, on to the topic: why do notes apps fail when the network drops,
+
+5
+00:00:34.000 --> 00:00:44.000
+and what does a good sync engine look like? We will look at conflict resolution, local first storage and a few war stories.

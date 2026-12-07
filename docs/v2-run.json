@@ -1,0 +1,365 @@
+{
+  "network": "studio",
+  "contract": "0xeEECd1f439A114005A004a615b37313965237774",
+  "escrow": "0xd9ee1e081740c824f52552ce9c14e1be828d8f29",
+  "accounts": {
+    "sponsor": "0xAa722eF5d96bD56feA8320E82f1Ae46D3cE52aa8",
+    "producer": "0x98Fc2913693B362aDfC26CA304C62299dB4d5d8f",
+    "listener": "0x781a2a87863c3c200748CbBC84d590cdCE7A858f",
+    "relayer": "0xD879c461273Bf091F15E315e5C8a9126Ce9CE174",
+    "show": "0xAeae4beA777d1F34e8e410b8DC32B031E013335d"
+  },
+  "steps": [
+    {
+      "name": "Base: the sponsor funds ReadEscrow for Podnews Daily",
+      "at": "2026-12-07T13:09:45.143Z",
+      "note": {
+        "id": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+        "approveTx": "0x1e694f375e1964337ea7504b63f4e92662f697cd5f29c9d59677c09cee888020",
+        "openTx": "0xf23a5f367744c2862587eada59e063c8adddbe091b4273e8beb7081ebe786f7a",
+        "terms": "0x2a8ecc95632e2bd008c75f131781829dccec5b1ba7cf1992ce1f1fded5978392"
+      },
+      "txs": []
+    },
+    {
+      "name": "refused: other terms than the escrow committed to (a promo code added)",
+      "at": "2026-12-07T13:09:54.060Z",
+      "note": "The escrow was funded for other terms",
+      "txs": [
+        {
+          "who": "sponsor",
+          "call": "open_escrow_deal(\"https://podnews.net/rss\", \"1325018583\", \"Gamut Podcast Network\", \"PODNEWS10\", \"top 10 network reach | a team that actually emails you back, \"2026-11-01\", \"2026-11-30\", 1, \"0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0)",
+          "value": "0",
+          "hash": "0xe0dfee402eeaf659d936843a6838dcc5813955d23c7f88b4fac3d497e4106641",
+          "status": "ACCEPTED",
+          "exec": "ERROR",
+          "refused": "The escrow was funded for other terms"
+        }
+      ]
+    },
+    {
+      "name": "refused: someone else binds the sponsor's escrow",
+      "at": "2026-12-07T13:10:02.295Z",
+      "note": "The escrow was opened by another sponsor",
+      "txs": [
+        {
+          "who": "producer",
+          "call": "open_escrow_deal(\"https://podnews.net/rss\", \"1325018583\", \"Gamut Podcast Network\", \"\", \"top 10 network reach | a team that actually emails you back, \"2026-11-01\", \"2026-11-30\", 1, \"0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0)",
+          "value": "0",
+          "hash": "0xfb92b7ef7f2f311b27c57499fe75ed3baab2af2d93de2b28a0f11f0790318f98",
+          "status": "ACCEPTED",
+          "exec": "ERROR",
+          "refused": "The escrow was opened by another sponsor"
+        }
+      ]
+    },
+    {
+      "name": "open: Podnews Daily, paid in USDC from the escrow",
+      "at": "2026-12-07T13:10:12.400Z",
+      "note": {
+        "id": "deal_0",
+        "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+        "price": 500000,
+        "slots": 2,
+        "refund_after": "2026-12-23T00:00:00",
+        "show": "Podnews Daily - podcast industry and podcasting news"
+      },
+      "txs": [
+        {
+          "who": "sponsor",
+          "call": "open_escrow_deal(\"https://podnews.net/rss\", \"1325018583\", \"Gamut Podcast Network\", \"\", \"top 10 network reach | a team that actually emails you back, \"2026-11-01\", \"2026-11-30\", 1, \"0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0)",
+          "value": "0",
+          "hash": "0x6ebdc6b017cbe4773479def8b7a60f82c017d1b33e5e9391db579a4bde490c3c",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "deal_0"
+        }
+      ]
+    },
+    {
+      "name": "refused: the same escrow funds a second deal",
+      "at": "2026-12-07T13:10:21.050Z",
+      "note": "This escrow already funds a deal",
+      "txs": [
+        {
+          "who": "sponsor",
+          "call": "open_escrow_deal(\"https://podnews.net/rss\", \"1325018583\", \"Gamut Podcast Network\", \"\", \"top 10 network reach | a team that actually emails you back, \"2026-11-01\", \"2026-11-30\", 1, \"0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0)",
+          "value": "0",
+          "hash": "0x2b7b76ebf557a48bcee9c29071c84c6bb7529637d873015cc3a35f4153ed53e9",
+          "status": "ACCEPTED",
+          "exec": "ERROR",
+          "refused": "This escrow already funds a deal"
+        }
+      ]
+    },
+    {
+      "name": "deliver: Podnews Daily 20 Nov (Gamut read)",
+      "at": "2026-12-07T13:10:56.683Z",
+      "note": {
+        "id": "read_0",
+        "verdict": "DELIVERED",
+        "code": "delivered",
+        "state": "held",
+        "price": 500000,
+        "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Smell like the podcast you listen to\" (Podnews Daily - podcast industry and podcasting news), published 2026-11-20 11:33:00 UTC. The read: \"And this podcast is sponsored by Gamut Podcast Network. Do you want top 10 network reach and a team that actually emails you back? Gamut does both. If your show should be making more money, you should\""
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "deliver(\"deal_0\", \"https://podnews.net/update/night-vale-perfume\")",
+          "value": "0",
+          "hash": "0x0f49bfc30d2059bb6ed22a6b9cbc777efb93237283633f535f32824e535a834e",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "read_0"
+        }
+      ]
+    },
+    {
+      "name": "deliver: Podnews Daily 23 Nov (Gamut read)",
+      "at": "2026-12-07T13:11:18.855Z",
+      "note": {
+        "id": "read_1",
+        "verdict": "DELIVERED",
+        "code": "delivered",
+        "state": "held",
+        "price": 500000,
+        "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Pierre Bouvard leaves Westwood One\" (Podnews Daily - podcast industry and podcasting news), published 2026-11-23 10:56:37 UTC. The read: \"And this podcast is sponsored by Gamut Podcast Network. Want top 10 network reach? And a team that actually emails you back. Gamut does both of those. If your show should be making more money, you sho\""
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "deliver(\"deal_0\", \"https://podnews.net/update/bouvard-leaves-westwood-one\")",
+          "value": "0",
+          "hash": "0x7f5dafd403f3eb479a72ac3ac40685264aa8d5e74b66dfcdb43762bff3cbbc87",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "read_1"
+        }
+      ]
+    },
+    {
+      "name": "books after two reads reserved",
+      "at": "2026-12-07T13:11:20.379Z",
+      "note": [
+        {
+          "label": "two reads reserved on GenLayer, nothing ordered",
+          "deal": "deal_0",
+          "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+          "base_balance": "1000000",
+          "orders": 0,
+          "settled": 0,
+          "ok": true
+        }
+      ],
+      "txs": []
+    },
+    {
+      "name": "dispute: a listener stakes 0.05 GEN against the 20 Nov read",
+      "at": "2026-12-07T13:11:44.195Z",
+      "note": {
+        "read": "read_0",
+        "result": "DISMISSED",
+        "bonus": "50000000000000000"
+      },
+      "txs": [
+        {
+          "who": "listener",
+          "call": "deposit()",
+          "value": "0.05",
+          "hash": "0xcce5ac18600711517c0e972a8b121b07a1f6c3e1941e6e166184c728e7f81781",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "50000000000000000"
+        },
+        {
+          "who": "listener",
+          "call": "dispute(\"read_0\")",
+          "value": "0",
+          "hash": "0x701c8a40818c5ac0ed02e5ab6ab0f114a3748edb526ca9cc37a681658c7c9752",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "DISMISSED"
+        }
+      ]
+    },
+    {
+      "name": "confirm: read_0",
+      "at": "2026-12-07T13:11:59.650Z",
+      "note": {
+        "id": "read_0",
+        "state": "awaiting_wallet",
+        "verdict": "DELIVERED",
+        "code": "delivered",
+        "stands": true,
+        "wallet_in_feed": "none"
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "confirm(\"read_0\")",
+          "value": "0",
+          "hash": "0xf2a5a8764ce53eed042ebc992096894b91348494194fae36195d6e16532f47df",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "awaiting_wallet"
+        }
+      ]
+    },
+    {
+      "name": "confirm: read_1",
+      "at": "2026-12-07T13:12:21.515Z",
+      "note": {
+        "id": "read_1",
+        "state": "awaiting_wallet",
+        "verdict": "DELIVERED",
+        "code": "delivered",
+        "stands": true,
+        "wallet_in_feed": "none"
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "confirm(\"read_1\")",
+          "value": "0",
+          "hash": "0x58450f087881d9887538a6f3003236c484647102be3568bfcc8404f152a4120b",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "awaiting_wallet"
+        }
+      ]
+    },
+    {
+      "name": "books after the confirmations (Podnews declares no wallet: the price waits)",
+      "at": "2026-12-07T13:13:08.848Z",
+      "note": [
+        {
+          "label": "confirmed, awaiting the show's wallet",
+          "deal": "deal_0",
+          "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+          "base_balance": "1000000",
+          "orders": 0,
+          "settled": 0,
+          "ok": true
+        }
+      ],
+      "txs": []
+    }
+  ],
+  "reconciliations": [
+    {
+      "label": "GEN: the dismissed stake waits with the read",
+      "budgets": "0",
+      "reserved": "0",
+      "held": "50000000000000000",
+      "owed": "0",
+      "expected": "50000000000000000",
+      "balance": "50000000000000000",
+      "ok": true
+    }
+  ],
+  "escrowBooks": [
+    {
+      "label": "two reads reserved on GenLayer, nothing ordered",
+      "deal": "deal_0",
+      "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+      "base_balance": "1000000",
+      "orders": 0,
+      "settled": 0,
+      "ok": true
+    },
+    {
+      "label": "confirmed, awaiting the show's wallet",
+      "deal": "deal_0",
+      "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+      "base_balance": "1000000",
+      "orders": 0,
+      "settled": 0,
+      "ok": true
+    }
+  ],
+  "deals": {
+    "deal_0": {
+      "apple_id": "1325018583",
+      "brand": "Gamut Podcast Network",
+      "budget": 0,
+      "code": "",
+      "end": "2026-11-30",
+      "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+      "feed": "https://podnews.net/rss",
+      "history_json": "[{\"at\": \"2026-12-07T13:10:04\", \"budget\": \"1000000\", \"event\": \"opened\", \"wallet_in_feed\": \"none\"}, {\"at\": \"2026-12-07T13:10:23\", \"code\": \"delivered\", \"event\": \"submitted\", \"read\": \"read_0\", \"verdict\": \"DELIVERED\"}, {\"at\": \"2026-12-07T13:10:58\", \"code\": \"delivered\", \"event\": \"submitted\", \"read\": \"read_1\", \"verdict\": \"DELIVERED\"}, {\"at\": \"2026-12-07T13:11:29\", \"event\": \"dispute_dismissed\", \"read\": \"read_0\"}, {\"at\": \"2026-12-07T13:11:45\", \"event\": \"confirmed\", \"read\": \"read_0\", \"state\": \"awaiting_wallet\"}, {\"at\": \"2026-12-07T13:12:01\", \"event\": \"confirmed\", \"read\": \"read_1\", \"state\": \"awaiting_wallet\"}]",
+      "id": "deal_0",
+      "n_delivered": 2,
+      "n_submitted": 2,
+      "paid_total": 0,
+      "points_json": "[\"top 10 network reach\", \"a team that actually emails you back\", \"talk to them if your show should be making more money\"]",
+      "price": 500000,
+      "refund_after": "2026-12-23T00:00:00",
+      "reserved": 0,
+      "returned_total": 0,
+      "show": "Podnews Daily - podcast industry and podcasting news",
+      "slots": 2,
+      "sponsor": "0xaa722ef5d96bd56fea8320e82f1ae46d3ce52aa8",
+      "start": "2026-11-01",
+      "state": "open",
+      "survival_days": 1
+    }
+  },
+  "reads": {
+    "read_0": {
+      "bonus": "50000000000000000",
+      "code": "delivered",
+      "confirm_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {\"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"by\": \"guid\", \"guid\": \"https://podnews.net/update/night-vale-perfume\", \"released\": \"2026-11-20T11:33:00\", \"title\": \"Smell like the podcast you listen to\", \"track\": \"1000803110173\"}, \"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"guid\": \"https://podnews.net/update/night-vale-perfume\", \"mentions\": 3, \"published\": \"2026-11-20T11:33:00\", \"show\": \"Podnews Daily - podcast industry and podcasting news\", \"title\": \"Smell like the podcast you listen to\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://podnews.net/audio/podnews261120.mp3.vtt\"}, \"transcript_chars\": 5187, \"transcript_sha256\": \"2c50d7922bf6b9a2239c016baa979a1211d65f12ffa86e8bdf61909aa59abf63\", \"wallet\": \"\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true, true], \"quote\": \"And this podcast is sponsored by Gamut Podcast Network. Do you want top 10 network reach and a team that actually emails you back? Gamut does both. If your show should be making more money, you should talk to them.\"}, \"read_at\": \"2026-12-07T13:11:45\", \"same_episode\": true, \"stands\": true, \"state\": \"ok\", \"transcript_changed\": false, \"verdict\": \"DELIVERED\"}",
+      "deal_id": "deal_0",
+      "dispute_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {\"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"by\": \"guid\", \"guid\": \"https://podnews.net/update/night-vale-perfume\", \"released\": \"2026-11-20T11:33:00\", \"title\": \"Smell like the podcast you listen to\", \"track\": \"1000803110173\"}, \"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"guid\": \"https://podnews.net/update/night-vale-perfume\", \"mentions\": 3, \"published\": \"2026-11-20T11:33:00\", \"show\": \"Podnews Daily - podcast industry and podcasting news\", \"title\": \"Smell like the podcast you listen to\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://podnews.net/audio/podnews261120.mp3.vtt\"}, \"transcript_chars\": 5187, \"transcript_sha256\": \"2c50d7922bf6b9a2239c016baa979a1211d65f12ffa86e8bdf61909aa59abf63\", \"wallet\": \"\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true, true], \"quote\": \"And this podcast is sponsored by Gamut Podcast Network. Do you want top 10 network reach and a team that actually emails you back? Gamut does both. If your show should be making more money, you should talk to them.\"}, \"read_at\": \"2026-12-07T13:11:29\", \"state\": \"ok\", \"verdict\": \"DELIVERED\"}",
+      "disputed_by": "0x781a2a87863c3c200748cbbc84d590cdce7a858f",
+      "guid": "https://podnews.net/update/night-vale-perfume",
+      "held_until": "2026-11-21T11:33:00",
+      "host_share": 500000,
+      "host_wallet": "",
+      "id": "read_0",
+      "keys_json": "[\"guid:https://podnews.net/update/night-vale-perfume\", \"apple:1000803110173\", \"audio:https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"title:smell like the podcast you listen to|2026-11-20\"]",
+      "price": 500000,
+      "published": "2026-11-20T11:33:00",
+      "reading_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {\"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"by\": \"guid\", \"guid\": \"https://podnews.net/update/night-vale-perfume\", \"released\": \"2026-11-20T11:33:00\", \"title\": \"Smell like the podcast you listen to\", \"track\": \"1000803110173\"}, \"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261120.mp3\", \"guid\": \"https://podnews.net/update/night-vale-perfume\", \"mentions\": 3, \"published\": \"2026-11-20T11:33:00\", \"show\": \"Podnews Daily - podcast industry and podcasting news\", \"title\": \"Smell like the podcast you listen to\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://podnews.net/audio/podnews261120.mp3.vtt\"}, \"transcript_chars\": 5187, \"transcript_sha256\": \"2c50d7922bf6b9a2239c016baa979a1211d65f12ffa86e8bdf61909aa59abf63\", \"wallet\": \"\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true, true], \"quote\": \"And this podcast is sponsored by Gamut Podcast Network. Do you want top 10 network reach and a team that actually emails you back? Gamut does both. If your show should be making more money, you should talk to them.\"}, \"packet_sha256\": \"73b2970a853c0ec22e0e0df19e27901b2d11c4c41067a39370cda97db0f8191a\", \"read_at\": \"2026-12-07T13:10:23\", \"state\": \"ok\", \"verdict\": \"DELIVERED\"}",
+      "state": "awaiting_wallet",
+      "submitted_at": "2026-12-07T13:10:23",
+      "submitter": "0x98fc2913693b362adfc26ca304c62299db4d5d8f",
+      "title": "Smell like the podcast you listen to",
+      "verdict": "DELIVERED",
+      "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Smell like the podcast you listen to\" (Podnews Daily - podcast industry and podcasting news), published 2026-11-20 11:33:00 UTC. The read: \"And this podcast is sponsored by Gamut Podcast Network. Do you want top 10 network reach and a team that actually emails you back? Gamut does both. If your show should be making more money, you should\""
+    },
+    "read_1": {
+      "bonus": 0,
+      "code": "delivered",
+      "confirm_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {\"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261123.mp3\", \"by\": \"guid\", \"guid\": \"https://podnews.net/update/bouvard-leaves-westwood-one\", \"released\": \"2026-11-23T10:56:37\", \"title\": \"Pierre Bouvard leaves Westwood One\", \"track\": \"1000803578432\"}, \"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261123.mp3\", \"guid\": \"https://podnews.net/update/bouvard-leaves-westwood-one\", \"mentions\": 3, \"published\": \"2026-11-23T10:56:37\", \"show\": \"Podnews Daily - podcast industry and podcasting news\", \"title\": \"Pierre Bouvard leaves Westwood One\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://podnews.net/audio/podnews261123.mp3.vtt\"}, \"transcript_chars\": 4857, \"transcript_sha256\": \"4f580f847f9aaf97dc698b1b0c4a16a8e1530fb2f048b3314a4aefc757ab50bd\", \"wallet\": \"\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true, true], \"quote\": \"This podcast is sponsored by Gamut Podcast Network. Want top 10 network reach? And a team that actually emails you back. Gamut does both of those. If your show should be making more money, you should talk to them.\"}, \"read_at\": \"2026-12-07T13:12:01\", \"same_episode\": true, \"stands\": true, \"state\": \"ok\", \"transcript_changed\": false, \"verdict\": \"DELIVERED\"}",
+      "deal_id": "deal_0",
+      "dispute_json": "",
+      "disputed_by": "",
+      "guid": "https://podnews.net/update/bouvard-leaves-westwood-one",
+      "held_until": "2026-11-24T10:56:37",
+      "host_share": 500000,
+      "host_wallet": "",
+      "id": "read_1",
+      "keys_json": "[\"guid:https://podnews.net/update/bouvard-leaves-westwood-one\", \"apple:1000803578432\", \"audio:https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261123.mp3\", \"title:pierre bouvard leaves westwood one|2026-11-23\"]",
+      "price": 500000,
+      "published": "2026-11-23T10:56:37",
+      "reading_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {\"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261123.mp3\", \"by\": \"guid\", \"guid\": \"https://podnews.net/update/bouvard-leaves-westwood-one\", \"released\": \"2026-11-23T10:56:37\", \"title\": \"Pierre Bouvard leaves Westwood One\", \"track\": \"1000803578432\"}, \"audio\": \"https://op3.dev/e,pg=9b024349-ccf0-5f69-a609-6b82873eab3c/podnews.net/audio/podnews261123.mp3\", \"guid\": \"https://podnews.net/update/bouvard-leaves-westwood-one\", \"mentions\": 3, \"published\": \"2026-11-23T10:56:37\", \"show\": \"Podnews Daily - podcast industry and podcasting news\", \"title\": \"Pierre Bouvard leaves Westwood One\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://podnews.net/audio/podnews261123.mp3.vtt\"}, \"transcript_chars\": 4857, \"transcript_sha256\": \"4f580f847f9aaf97dc698b1b0c4a16a8e1530fb2f048b3314a4aefc757ab50bd\", \"wallet\": \"\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true, true], \"quote\": \"And this podcast is sponsored by Gamut Podcast Network. Want top 10 network reach? And a team that actually emails you back. Gamut does both of those. If your show should be making more money, you should talk to them.\"}, \"packet_sha256\": \"626392ee8a07dc78db83bcc1aba4ff3f34e864dbd994c41de1cbedda7172ee5c\", \"read_at\": \"2026-12-07T13:10:58\", \"state\": \"ok\", \"verdict\": \"DELIVERED\"}",
+      "state": "awaiting_wallet",
+      "submitted_at": "2026-12-07T13:10:58",
+      "submitter": "0x98fc2913693b362adfc26ca304c62299db4d5d8f",
+      "title": "Pierre Bouvard leaves Westwood One",
+      "verdict": "DELIVERED",
+      "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Pierre Bouvard leaves Westwood One\" (Podnews Daily - podcast industry and podcasting news), published 2026-11-23 10:56:37 UTC. The read: \"And this podcast is sponsored by Gamut Podcast Network. Want top 10 network reach? And a team that actually emails you back. Gamut does both of those. If your show should be making more money, you sho\""
+    }
+  },
+  "orders": [],
+  "totals": {
+    "budgets": "0",
+    "reserved": "0",
+    "held": "50000000000000000",
+    "owed": "0",
+    "expected_balance": "50000000000000000",
+    "withdrawn": "0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "readEscrow": "0xd9ee1e081740c824f52552ce9c14e1be828d8f29",
+  "readEscrowTx": "0xdc1b82deb11bf93731924635acb93afb8b2a73e4fcbc1c0983b34378efa42759",
+  "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "baseChainId": 84532,
+  "studio": "0xeEECd1f439A114005A004a615b37313965237774",
+  "studioTx": "0xf8b8214b5ba198779ee4ab3d67a484958ff6db14d52fafa1113c62e9a1005490"
+}

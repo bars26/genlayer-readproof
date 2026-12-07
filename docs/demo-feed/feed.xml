@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<channel>
+<title>ReadProof demo show</title>
+<link>https://github.com/bars26/genlayer-readproof</link>
+<description>A test feed made for ReadProof's v2 live run on GenLayer Studio and Base Sepolia. Not a real podcast: two short episodes whose transcripts carry a sponsor read for "Lumen Notes", a made-up brand. The show's wallet is declared below, the Podcasting 2.0 way.</description>
+<language>en</language>
+<itunes:author>ReadProof (test feed)</itunes:author>
+<podcast:txt purpose="genlayer">0xAeae4beA777d1F34e8e410b8DC32B031E013335d</podcast:txt>
+<item>
+<title>Episode 1: shipping notes apps</title>
+<guid isPermaLink="false">readproof-demo-ep1</guid>
+<pubDate>Sat, 05 Dec 2026 09:00:00 GMT</pubDate>
+<enclosure url="https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.mp3" type="audio/mpeg" length="1"/>
+<podcast:transcript url="https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.vtt" type="text/vtt"/>
+</item>
+<item>
+<title>Episode 2: the week in notes</title>
+<guid isPermaLink="false">readproof-demo-ep2</guid>
+<pubDate>Sun, 06 Dec 2026 09:00:00 GMT</pubDate>
+<enclosure url="https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep2.mp3" type="audio/mpeg" length="1"/>
+<podcast:transcript url="https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep2.vtt" type="text/vtt"/>
+</item>
+</channel>
+</rss>
