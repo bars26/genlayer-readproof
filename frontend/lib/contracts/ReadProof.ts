@@ -3,7 +3,7 @@ import { studionet } from "genlayer-js/chains";
 import { createClient as createBradburyClient, encodeExternalMessageFeeParams } from "genlayer-js-bradbury";
 import { testnetBradbury } from "genlayer-js-bradbury/chains";
 import type { Network } from "../network";
-import type { Deal, Read } from "./types";
+import type { Deal, Order, Read } from "./types";
 import { TxError, classifyError, rawMessage } from "../utils/errors";
 import { withBackoff } from "../utils/retry";
 import { takeSlot } from "../utils/rateBudget";
@@ -59,6 +59,7 @@ export function executionOutcome(receipt: any): { result: string; message: strin
 const WRITE_EFFECT: Record<string, string> = {
   deposit: "nothing was credited",
   open_deal: "no deal was opened (the deposit stays credited)",
+  open_escrow_deal: "no deal was opened (the USDC stays in the escrow on Base and returns to you after its refund date)",
   deliver: "no read was recorded (validators may have failed to read the feed, Apple or the transcript, or to agree)",
   confirm: "nothing was confirmed",
   dispute: "the dispute was not recorded and no stake was taken",
@@ -67,10 +68,10 @@ const WRITE_EFFECT: Record<string, string> = {
   reclaim: "nothing was returned",
   withdraw: "nothing was sent",
 };
-const READS = new Set(["open_deal", "deliver", "confirm", "dispute", "claim"]);
+const READS = new Set(["open_escrow_deal", "open_deal", "deliver", "confirm", "dispute", "claim"]);
 
 // Time each validator phase may take (seconds, 30 to 600): reading a feed, Apple and a transcript takes longer.
-const BRADBURY_TIME = { open_deal: 300n, deliver: 400n, confirm: 400n, dispute: 400n, claim: 200n } as Record<string, bigint>;
+const BRADBURY_TIME = { open_escrow_deal: 300n, open_deal: 300n, deliver: 400n, confirm: 400n, dispute: 400n, claim: 200n } as Record<string, bigint>;
 const WITHDRAW_GAS = 100_000n;
 const WITHDRAW_GAS_PRICE = 2_000_000_000n;
 
@@ -105,7 +106,9 @@ class ReadProof {
     this.account = (address || undefined) as `0x${string}` | undefined;
     if (network.id === "bradbury") {
       this.client = createBradburyClient({ chain: testnetBradbury, ...(address ? { account: address as `0x${string}` } : {}) } as any);
-      this.reader = createBradburyClient({ chain: testnetBradbury, endpoint: network.readRpc } as any);
+      // The node RPC refuses the browser's CORS preflight: reads go through the same-origin relay (app/api/rpc).
+      const endpoint = typeof window !== "undefined" ? `${window.location.origin}/api/rpc` : network.readRpc;
+      this.reader = createBradburyClient({ chain: testnetBradbury, endpoint } as any);
     } else {
       const config: any = { chain: studionet, endpoint: network.rpc };
       if (address) config.account = address as `0x${string}`;
@@ -129,6 +132,7 @@ class ReadProof {
   getDeal = (id: string) => this.read<Deal>("get_deal", [id]);
   getRead = (id: string) => this.read<Read>("get_read", [id]);
   getDeals = (offset = 0, limit = 100) => this.read<Deal[]>("get_deals", [offset, limit]).then((v) => (Array.isArray(v) ? v : []));
+  getOrders = (offset = 0, limit = 200) => this.read<Order[]>("get_orders", [offset, limit]).then((v) => (Array.isArray(v) ? v : []));
   getReads = (offset = 0, limit = 200) => this.read<Read[]>("get_reads", [offset, limit]).then((v) => (Array.isArray(v) ? v : []));
 
   async getTransactionStatus(txHash: string): Promise<string> {
@@ -144,6 +148,15 @@ class ReadProof {
     return this.write(
       "open_deal",
       [d.feed, d.appleId, d.brand, d.code, d.points, d.start, d.end, BigInt(d.survivalDays), d.price, BigInt(d.slots)],
+      0n,
+      onProgress
+    );
+  }
+  /** Binds a funded ReadEscrow deal on Base Sepolia: validators read it there and check it funds exactly these terms. */
+  openEscrowDeal(d: Omit<OpenDealInput, "price" | "slots">, escrowId: string, onProgress?: (p: TxProgress) => void) {
+    return this.write(
+      "open_escrow_deal",
+      [d.feed, d.appleId, d.brand, d.code, d.points, d.start, d.end, BigInt(d.survivalDays), escrowId],
       0n,
       onProgress
     );

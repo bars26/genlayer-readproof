@@ -21,14 +21,20 @@ export const clientFor = (account) => createClient({ chain: testnetBradbury, acc
 const WITHDRAW_GAS = 100_000n;
 const WITHDRAW_GAS_PRICE = 2_000_000_000n;
 
-/** Fee options for a write. `payee` adds the message allocation a withdraw needs. */
+/**
+ * Fee options for a write. `payee` adds the message allocation a withdraw needs. The SDK reserves an execution budget
+ * of receiptGasPrice x 100M gas per leader round (7 GEN per round at 70 gwei), almost all refunded; BRADBURY_BUDGET
+ * (in GEN) caps it when the sender holds less than four rounds of that.
+ */
+const BUDGET = process.env.BRADBURY_BUDGET ? BigInt(Math.round(Number(process.env.BRADBURY_BUDGET) * 1e6)) * 10n ** 12n : undefined;
 export async function feesFor(client, { leader = 300n, validator = 300n, payee } = {}) {
   const messageAllocations = payee
     ? [{ messageType: 0, onAcceptance: false, recipient: payee, callKey: `0x${"00".repeat(32)}`,
          feeParams: encodeExternalMessageFeeParams({ gasLimit: WITHDRAW_GAS, maxGasPrice: WITHDRAW_GAS_PRICE }),
          budget: WITHDRAW_GAS * WITHDRAW_GAS_PRICE }]
     : undefined;
-  const est = await client.estimateTransactionFees({ leaderTimeunitsAllocation: leader, validatorTimeunitsAllocation: validator, messageAllocations });
+  const est = await client.estimateTransactionFees({ leaderTimeunitsAllocation: leader, validatorTimeunitsAllocation: validator, messageAllocations,
+    ...(BUDGET ? { executionBudgetPerRound: BUDGET } : {}) });
   return { distribution: est.distribution, feeValue: est.feeValue, ...(messageAllocations ? { messageAllocations: est.messageAllocations ?? messageAllocations } : {}) };
 }
 

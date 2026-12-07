@@ -244,11 +244,195 @@
         }
       ],
       "txs": []
+    },
+    {
+      "name": "Base: the sponsor funds ReadEscrow for the demo show, refunding too early",
+      "at": "2026-12-07T14:25:37.128Z",
+      "note": {
+        "id": "0xc6690c897a0b97d22e64acc35cffff5aa276dd30200520240002674e6d8b8498",
+        "approveTx": "0x87952497a2420cc58bdfad3e3065be7f2f8fc45b0f091fe555677389ed43d8f9",
+        "openTx": "0x907db51bbdab25e0929f59ae42b7ece157ec8d8cf4278b2b64ed794207fc89ad",
+        "terms": "0xa544880abb4229feea5d0559b5f093a82a8d2a4b8dc1bee385a38926fc2fb226"
+      },
+      "txs": []
+    },
+    {
+      "name": "refused: the escrow refunds before the deal can settle",
+      "at": "2026-12-07T14:26:40.722Z",
+      "note": null,
+      "txs": [
+        {
+          "who": "sponsor",
+          "call": "open_escrow_deal(\"https://raw.githubusercontent.com/bars26/genlayer-readproof, \"\", \"Lumen Notes\", \"LUMEN20\", \"notes that sync offline | end-to-end encrypted\", \"2026-12-01\", \"2026-12-14\", 1, \"0xc6690c897a0b97d22e64acc35cffff5aa276dd30200520240002674e6)",
+          "value": "0",
+          "hash": "0x65fc6807509d15ede07cc45c9d063aeb340d2914aa40fcdd4a1ec8751edef6ca",
+          "status": "ACCEPTED",
+          "exec": "ERROR",
+          "refused": "The escrow returns to the sponsor before 2027-01-05T00:00:00 UTC"
+        }
+      ]
+    },
+    {
+      "name": "Base: the sponsor funds ReadEscrow for the demo show",
+      "at": "2026-12-07T14:26:43.097Z",
+      "note": {
+        "id": "0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77272b4d1",
+        "approveTx": "0x2891ae552fd3bd89e2a4b0bb4d54bceb7bbfc44e85dbe96ce50bdb7e02a8440c",
+        "openTx": "0xca8b6cd85e7def2f3075694620fb83a5383809d674f8c5f72e42775aa6f1ed2a",
+        "terms": "0xa544880abb4229feea5d0559b5f093a82a8d2a4b8dc1bee385a38926fc2fb226"
+      },
+      "txs": []
+    },
+    {
+      "name": "open: the demo show (feed-only), paid in USDC",
+      "at": "2026-12-07T14:26:51.676Z",
+      "note": {
+        "id": "deal_1"
+      },
+      "txs": [
+        {
+          "who": "sponsor",
+          "call": "open_escrow_deal(\"https://raw.githubusercontent.com/bars26/genlayer-readproof, \"\", \"Lumen Notes\", \"LUMEN20\", \"notes that sync offline | end-to-end encrypted\", \"2026-12-01\", \"2026-12-14\", 1, \"0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77)",
+          "value": "0",
+          "hash": "0x5dc7e42505e5525a6923aae6e297524d78a10d517e683e4d94d4c44675760a58",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "deal_1"
+        }
+      ]
+    },
+    {
+      "name": "deliver: demo show episode 1 (a full read)",
+      "at": "2026-12-07T14:27:07.178Z",
+      "note": {
+        "id": "read_2",
+        "verdict": "DELIVERED",
+        "code": "delivered",
+        "state": "held",
+        "price": 500000,
+        "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Episode 1: shipping notes apps\" (ReadProof demo show), published 2026-12-05 09:00:00 UTC. The read: \"This episode is sponsored by Lumen Notes. Lumen Notes keeps your notes in sync even when you are offline, and everything you write is end-to-end encrypted, so only you can read it.\""
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "deliver(\"deal_1\", \"readproof-demo-ep1\")",
+          "value": "0",
+          "hash": "0x1bbc289e8b7521886a81756c978bf8bfa79ebb32dab5417520a90500bd2542b4",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "read_2"
+        }
+      ]
+    },
+    {
+      "name": "deliver: demo show episode 2 (a talking point missing)",
+      "at": "2026-12-07T14:27:22.604Z",
+      "note": {
+        "id": "read_3",
+        "verdict": "INELIGIBLE",
+        "code": "points_missing",
+        "state": "refused",
+        "price": 0,
+        "why": "INELIGIBLE: The sponsor message leaves out paid talking points. \"Episode 2: the week in notes\" (ReadProof demo show), published 2026-12-06 09:00:00 UTC. The read: \"Today's episode is brought to you by Lumen Notes. Lumen Notes has a clean editor and a dark mode that is easy on the eyes. Use code LUMEN20 at checkout.\""
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "deliver(\"deal_1\", \"readproof-demo-ep2\")",
+          "value": "0",
+          "hash": "0x366a2429eaa430a9a454dc9ac66340205ce01e3b13758cd2d2fd59a7a3f2cdef",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "read_3"
+        }
+      ]
+    },
+    {
+      "name": "confirm: read_2 (the feed declares the show's wallet)",
+      "at": "2026-12-07T14:27:44.498Z",
+      "note": {
+        "id": "read_2",
+        "state": "paid",
+        "host_wallet": "0xaeae4bea777d1f34e8e410b8dc32b031e013335d",
+        "orders": [
+          {
+            "amount": 500000,
+            "deal_id": "deal_1",
+            "escrow": "0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77272b4d1",
+            "id": "order_0",
+            "kind": "price",
+            "made_at": "2026-12-07T14:27:23",
+            "read_id": "read_2",
+            "to": "0xaeae4bea777d1f34e8e410b8dc32b031e013335d"
+          }
+        ]
+      },
+      "txs": [
+        {
+          "who": "producer",
+          "call": "confirm(\"read_2\")",
+          "value": "0",
+          "hash": "0x327c9ca9ac70b5fe072ad7d7bf07add9790bb0df55d3b5013f26471ba5184683",
+          "status": "ACCEPTED",
+          "exec": "SUCCESS",
+          "returned": "paid"
+        }
+      ]
+    },
+    {
+      "name": "relay: the relayer carries every order to ReadEscrow",
+      "at": "2026-12-07T14:27:46.912Z",
+      "note": [
+        {
+          "order": "order_0",
+          "kind": "price",
+          "to": "0xaeae4bea777d1f34e8e410b8dc32b031e013335d",
+          "amount": 500000,
+          "tx": "0x355c6a7d8527d2fc99f7534d78aca78d7a51c6fde8936e496c59f85bbc912032",
+          "received": "500000"
+        }
+      ],
+      "txs": []
+    },
+    {
+      "name": "books after the relay",
+      "at": "2026-12-07T14:28:24.310Z",
+      "note": [
+        {
+          "label": "after the relay",
+          "deal": "deal_0",
+          "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+          "base_balance": "1000000",
+          "orders": 0,
+          "settled": 0,
+          "ok": true
+        },
+        {
+          "label": "after the relay",
+          "deal": "deal_1",
+          "escrow": "0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77272b4d1",
+          "base_balance": "500000",
+          "orders": 1,
+          "settled": 1,
+          "ok": true
+        }
+      ],
+      "txs": []
     }
   ],
   "reconciliations": [
     {
       "label": "GEN: the dismissed stake waits with the read",
+      "budgets": "0",
+      "reserved": "0",
+      "held": "50000000000000000",
+      "owed": "0",
+      "expected": "50000000000000000",
+      "balance": "50000000000000000",
+      "ok": true
+    },
+    {
+      "label": "end of run",
       "budgets": "0",
       "reserved": "0",
       "held": "50000000000000000",
@@ -276,6 +460,24 @@
       "orders": 0,
       "settled": 0,
       "ok": true
+    },
+    {
+      "label": "after the relay",
+      "deal": "deal_0",
+      "escrow": "0xbb1a2195261fc3b83e7f661922e99086938a13c0fd93d947345dabaf0ce41b81",
+      "base_balance": "1000000",
+      "orders": 0,
+      "settled": 0,
+      "ok": true
+    },
+    {
+      "label": "after the relay",
+      "deal": "deal_1",
+      "escrow": "0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77272b4d1",
+      "base_balance": "500000",
+      "orders": 1,
+      "settled": 1,
+      "ok": true
     }
   ],
   "deals": {
@@ -301,6 +503,31 @@
       "slots": 2,
       "sponsor": "0xaa722ef5d96bd56fea8320e82f1ae46d3ce52aa8",
       "start": "2026-11-01",
+      "state": "open",
+      "survival_days": 1
+    },
+    "deal_1": {
+      "apple_id": "",
+      "brand": "Lumen Notes",
+      "budget": 500000,
+      "code": "LUMEN20",
+      "end": "2026-12-14",
+      "escrow": "0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77272b4d1",
+      "feed": "https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/feed.xml",
+      "history_json": "[{\"at\": \"2026-12-07T14:26:44\", \"budget\": \"1000000\", \"event\": \"opened\", \"wallet_in_feed\": \"0xaeae4bea777d1f34e8e410b8dc32b031e013335d\"}, {\"at\": \"2026-12-07T14:26:53\", \"code\": \"delivered\", \"event\": \"submitted\", \"read\": \"read_2\", \"verdict\": \"DELIVERED\"}, {\"at\": \"2026-12-07T14:27:08\", \"code\": \"points_missing\", \"event\": \"submitted\", \"read\": \"read_3\", \"verdict\": \"INELIGIBLE\"}, {\"at\": \"2026-12-07T14:27:23\", \"event\": \"ordered\", \"kind\": \"price\", \"order\": \"order_0\", \"read\": \"read_2\"}, {\"at\": \"2026-12-07T14:27:23\", \"event\": \"confirmed\", \"read\": \"read_2\", \"state\": \"paid\"}]",
+      "id": "deal_1",
+      "n_delivered": 1,
+      "n_submitted": 2,
+      "paid_total": 500000,
+      "points_json": "[\"notes that sync offline\", \"end-to-end encrypted\"]",
+      "price": 500000,
+      "refund_after": "2027-01-05T00:00:00",
+      "reserved": 0,
+      "returned_total": 0,
+      "show": "ReadProof demo show",
+      "slots": 2,
+      "sponsor": "0xaa722ef5d96bd56fea8320e82f1ae46d3ce52aa8",
+      "start": "2026-12-01",
       "state": "open",
       "survival_days": 1
     }
@@ -351,9 +578,66 @@
       "title": "Pierre Bouvard leaves Westwood One",
       "verdict": "DELIVERED",
       "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Pierre Bouvard leaves Westwood One\" (Podnews Daily - podcast industry and podcasting news), published 2026-11-23 10:56:37 UTC. The read: \"And this podcast is sponsored by Gamut Podcast Network. Want top 10 network reach? And a team that actually emails you back. Gamut does both of those. If your show should be making more money, you sho\""
+    },
+    "read_2": {
+      "bonus": 0,
+      "code": "delivered",
+      "confirm_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {}, \"audio\": \"https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.mp3\", \"code_found\": true, \"guid\": \"readproof-demo-ep1\", \"mentions\": 3, \"published\": \"2026-12-05T09:00:00\", \"show\": \"ReadProof demo show\", \"title\": \"Episode 1: shipping notes apps\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.vtt\"}, \"transcript_chars\": 594, \"transcript_sha256\": \"a8306083d7c626c7e72f6dc122d50a719fef0d47c94105909643580051dacb29\", \"wallet\": \"0xaeae4bea777d1f34e8e410b8dc32b031e013335d\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true], \"quote\": \"Lumen Notes keeps your notes in sync even when you are offline, and everything you write is end-to-end encrypted, so only you can read it. Try it free and use code LUMEN20 for twenty percent off.\"}, \"read_at\": \"2026-12-07T14:27:23\", \"same_episode\": true, \"stands\": true, \"state\": \"ok\", \"transcript_changed\": false, \"verdict\": \"DELIVERED\"}",
+      "deal_id": "deal_1",
+      "dispute_json": "",
+      "disputed_by": "",
+      "guid": "readproof-demo-ep1",
+      "held_until": "2026-12-06T09:00:00",
+      "host_share": 500000,
+      "host_wallet": "0xaeae4bea777d1f34e8e410b8dc32b031e013335d",
+      "id": "read_2",
+      "keys_json": "[\"guid:readproof-demo-ep1\", \"audio:https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.mp3\", \"title:episode 1 shipping notes apps|2026-12-05\"]",
+      "price": 500000,
+      "published": "2026-12-05T09:00:00",
+      "reading_json": "{\"code\": \"delivered\", \"facts\": {\"apple\": {}, \"audio\": \"https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.mp3\", \"code_found\": true, \"guid\": \"readproof-demo-ep1\", \"mentions\": 3, \"published\": \"2026-12-05T09:00:00\", \"show\": \"ReadProof demo show\", \"title\": \"Episode 1: shipping notes apps\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep1.vtt\"}, \"transcript_chars\": 594, \"transcript_sha256\": \"a8306083d7c626c7e72f6dc122d50a719fef0d47c94105909643580051dacb29\", \"wallet\": \"0xaeae4bea777d1f34e8e410b8dc32b031e013335d\"}, \"judged\": {\"ad_read\": true, \"points\": [true, true], \"quote\": \"This episode is sponsored by Lumen Notes. Lumen Notes keeps your notes in sync even when you are offline, and everything you write is end-to-end encrypted, so only you can read it.\"}, \"packet_sha256\": \"005fccca28fa8cfb52aa5f3cc333dff7acace0b59d3d1d14f003fd8d615b9498\", \"read_at\": \"2026-12-07T14:26:53\", \"state\": \"ok\", \"verdict\": \"DELIVERED\"}",
+      "state": "paid",
+      "submitted_at": "2026-12-07T14:26:53",
+      "submitter": "0x98fc2913693b362adfc26ca304c62299db4d5d8f",
+      "title": "Episode 1: shipping notes apps",
+      "verdict": "DELIVERED",
+      "why": "DELIVERED: The episode carries the sponsor message the deal asked for. \"Episode 1: shipping notes apps\" (ReadProof demo show), published 2026-12-05 09:00:00 UTC. The read: \"This episode is sponsored by Lumen Notes. Lumen Notes keeps your notes in sync even when you are offline, and everything you write is end-to-end encrypted, so only you can read it.\""
+    },
+    "read_3": {
+      "bonus": 0,
+      "code": "points_missing",
+      "confirm_json": "",
+      "deal_id": "deal_1",
+      "dispute_json": "",
+      "disputed_by": "",
+      "guid": "readproof-demo-ep2",
+      "held_until": "",
+      "host_share": 0,
+      "host_wallet": "",
+      "id": "read_3",
+      "keys_json": "[]",
+      "price": 0,
+      "published": "2026-12-06T09:00:00",
+      "reading_json": "{\"code\": \"points_missing\", \"facts\": {\"apple\": {}, \"audio\": \"https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep2.mp3\", \"code_found\": true, \"guid\": \"readproof-demo-ep2\", \"mentions\": 3, \"published\": \"2026-12-06T09:00:00\", \"show\": \"ReadProof demo show\", \"title\": \"Episode 2: the week in notes\", \"transcript\": {\"type\": \"text/vtt\", \"url\": \"https://raw.githubusercontent.com/bars26/genlayer-readproof/v2-escrow/docs/demo-feed/ep2.vtt\"}, \"transcript_chars\": 480, \"transcript_sha256\": \"bab5ab3ca6e23b25340b65d0f8260c8ad4a8a36156cb4c4068518a73a6298356\", \"wallet\": \"0xaeae4bea777d1f34e8e410b8dc32b031e013335d\"}, \"judged\": {\"ad_read\": true, \"points\": [false, false], \"quote\": \"Today's episode is brought to you by Lumen Notes. Lumen Notes has a clean editor and a dark mode that is easy on the eyes. Use code LUMEN20 at checkout.\"}, \"packet_sha256\": \"bde0b4f4f123e651613f582ffe16346a4fe0b7509dbf49a3f46df274179c5f8e\", \"read_at\": \"2026-12-07T14:27:08\", \"state\": \"ok\", \"verdict\": \"INELIGIBLE\"}",
+      "state": "refused",
+      "submitted_at": "2026-12-07T14:27:08",
+      "submitter": "0x98fc2913693b362adfc26ca304c62299db4d5d8f",
+      "title": "Episode 2: the week in notes",
+      "verdict": "INELIGIBLE",
+      "why": "INELIGIBLE: The sponsor message leaves out paid talking points. \"Episode 2: the week in notes\" (ReadProof demo show), published 2026-12-06 09:00:00 UTC. The read: \"Today's episode is brought to you by Lumen Notes. Lumen Notes has a clean editor and a dark mode that is easy on the eyes. Use code LUMEN20 at checkout.\""
     }
   },
-  "orders": [],
+  "orders": [
+    {
+      "amount": 500000,
+      "deal_id": "deal_1",
+      "escrow": "0xe2dcf48a02a72dd49c2f716c88ad7e53b220d2e364cdfb18156c11b77272b4d1",
+      "id": "order_0",
+      "kind": "price",
+      "made_at": "2026-12-07T14:27:23",
+      "read_id": "read_2",
+      "to": "0xaeae4bea777d1f34e8e410b8dc32b031e013335d"
+    }
+  ],
   "totals": {
     "budgets": "0",
     "reserved": "0",
@@ -361,5 +645,6 @@
     "owed": "0",
     "expected_balance": "50000000000000000",
     "withdrawn": "0"
-  }
+  },
+  "showUsdc": "500000"
 }

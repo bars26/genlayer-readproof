@@ -3,10 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import ReadProof, { type OpenDealInput, type TxProgress, type TxResult } from "../contracts/ReadProof";
-import { STAKE_DIVISOR, formatGen, lastDay, nowIso, parseJson, sameAddress, todayUtc, wei, type Deal, type Read, type Reading } from "../contracts/types";
+import { ESCROW_STAKE_WEI, STAKE_DIVISOR, formatAmount, formatGen, isUsdc, lastDay, nowIso, parseJson, sameAddress, todayUtc, wei, type Deal, type Order, type Read, type Reading } from "../contracts/types";
 import { isOnGenLayerNetwork, switchToGenLayerNetwork } from "../genlayer/client";
 import { useWallet } from "../genlayer/wallet";
 import { currentNetwork } from "../network";
+import { BASESCAN, openEscrow, refundAfterFor, termsHash } from "../escrow";
 import { TxError, classifyError } from "../utils/errors";
 import { error, success } from "../utils/toast";
 import { startTx, updateTx, type TxKind } from "./useTxLog";
@@ -19,7 +20,7 @@ export function useProofContract(): ReadProof | null {
 
 const registryKey = () => ["registry", currentNetwork().id];
 
-type Registry = { deals: Deal[]; reads: Read[]; fetchedAt?: string };
+type Registry = { deals: Deal[]; reads: Read[]; orders?: Order[]; fetchedAt?: string };
 
 async function fetchJson(url: string, timeoutMs = 60_000) {
   const ctrl = new AbortController();
@@ -42,8 +43,8 @@ export function useRegistry() {
         return body as Registry;
       } catch (snapshotErr) {
         if (!contract) throw classifyError(snapshotErr, "read");
-        const [deals, reads] = await Promise.all([contract.getDeals(), contract.getReads()]);
-        return { deals, reads, fetchedAt: new Date().toISOString() };
+        const [deals, reads, orders] = await Promise.all([contract.getDeals(), contract.getReads(), contract.getOrders()]);
+        return { deals, reads, orders, fetchedAt: new Date().toISOString() };
       }
     },
     staleTime: 30_000,
@@ -54,6 +55,7 @@ export function useRegistry() {
   return {
     deals: query.data?.deals ?? [],
     reads: query.data?.reads ?? [],
+    orders: query.data?.orders ?? [],
     fetchedAt: query.data?.fetchedAt,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
@@ -71,7 +73,7 @@ async function mergeFresh(qc: ReturnType<typeof useQueryClient>, contract: ReadP
       let reads = prev?.reads ?? [];
       if (deal) deals = deals.some((d) => d.id === deal.id) ? deals.map((d) => (d.id === deal.id ? deal : d)) : [...deals, deal];
       if (read) reads = reads.some((r) => r.id === read.id) ? reads.map((r) => (r.id === read.id ? read : r)) : [...reads, read];
-      return { deals, reads, fetchedAt: prev?.fetchedAt };
+      return { deals, reads, orders: prev?.orders, fetchedAt: prev?.fetchedAt };
     });
   } catch {
     // Already confirmed on chain; the next snapshot refresh picks it up.
@@ -80,6 +82,7 @@ async function mergeFresh(qc: ReturnType<typeof useQueryClient>, contract: ReadP
 
 export type WriteVars =
   | { kind: "open"; input: OpenDealInput }
+  | { kind: "open_usdc"; input: OpenDealInput; escrowId?: string }
   | { kind: "deliver"; dealId: string; guid: string }
   | { kind: "confirm"; readId: string }
   | { kind: "dispute"; readId: string }
@@ -90,6 +93,7 @@ export type WriteVars =
 
 export const WRITE_LABEL: Record<TxKind, string> = {
   open: "Book reads",
+  open_usdc: "Book reads in USDC",
   deliver: "Submit an episode",
   confirm: "Confirm the read",
   dispute: "Dispute the read",
@@ -108,9 +112,9 @@ export function useProofWrite() {
   const mutation = useMutation({
     mutationFn: async (vars: WriteVars) => {
       const target =
-        vars.kind === "withdraw" ? "your credited GEN" : vars.kind === "open" ? `${vars.input.brand} on a show` : vars.kind === "deliver" ? vars.guid : "readId" in vars ? vars.readId : vars.dealId;
+        vars.kind === "withdraw" ? "your credited GEN" : vars.kind === "open" || vars.kind === "open_usdc" ? `${vars.input.brand} on a show` : vars.kind === "deliver" ? vars.guid : "readId" in vars ? vars.readId : vars.dealId;
       const logId = startTx(vars.kind, target);
-      setPending(vars.kind === "open" || vars.kind === "withdraw" ? vars.kind : `${vars.kind}:${"readId" in vars ? vars.readId : vars.kind === "deliver" ? `${vars.dealId}|${vars.guid}` : vars.dealId}`);
+      setPending(vars.kind === "open" || vars.kind === "open_usdc" || vars.kind === "withdraw" ? vars.kind : `${vars.kind}:${"readId" in vars ? vars.readId : vars.kind === "deliver" ? `${vars.dealId}|${vars.guid}` : vars.dealId}`);
       const onProgress = (p: TxProgress) =>
         updateTx(logId, {
           state: p.step === "awaiting_wallet" ? "awaiting_wallet" : p.step === "accepted" ? "accepted" : "confirming",
@@ -154,6 +158,48 @@ export function useProofWrite() {
               : "Reads booked.";
             break;
           }
+          case "open_usdc": {
+            // 1. Fund the escrow on Base Sepolia (unless an escrow funded earlier is being bound), 2. bind it on GenLayer.
+            let escrowId = vars.escrowId;
+            let baseTx = "";
+            if (!escrowId) {
+              const funded = await openEscrow(
+                address,
+                {
+                  court: contract.network.contract,
+                  terms: await termsHash(vars.input),
+                  price: vars.input.price,
+                  slots: vars.input.slots,
+                  refundAfter: refundAfterFor(vars.input.end, vars.input.survivalDays),
+                },
+                (step, tx) =>
+                  onProgress({
+                    step: step === "done" ? "submitted" : "awaiting_wallet",
+                    txHash: tx,
+                    message:
+                      step === "switch" ? "Switch your wallet to Base Sepolia." :
+                      step === "approve" ? "Approve ReadEscrow to take the budget in USDC." :
+                      step === "open" ? "Open the escrow: the USDC moves into ReadEscrow on Base." :
+                      "The escrow is funded on Base. Back to GenLayer to bind it.",
+                  })
+              );
+              escrowId = funded.id;
+              baseTx = funded.openTx;
+              savePendingEscrow({ escrowId, network: contract.network.id, input: { ...vars.input, price: vars.input.price.toString() } });
+              try {
+                await switchToGenLayerNetwork();
+              } catch (err) {
+                throw classifyError(err, "send");
+              }
+            }
+            result = await contract.openEscrowDeal(vars.input, escrowId, onProgress);
+            dealId = typeof result.returned === "string" ? result.returned : undefined;
+            if (!dealId) dealId = (await contract.getDeals(0, 500)).find((d) => d.escrow === escrowId)?.id;
+            if (!dealId) refuse("The escrow was not bound: the validators refused it or could not read Base Sepolia. It stays funded; bind it again from the form.");
+            clearPendingEscrow();
+            note = `${dealId} is booked in USDC: the escrow ${escrowId.slice(0, 10)}… on Base pays every confirmed read.${baseTx ? ` Base tx ${BASESCAN}/tx/${baseTx}.` : ""}`;
+            break;
+          }
           case "deliver": {
             const d = await contract.getDeal(vars.dealId);
             if (d.state !== "open" || todayUtc() > lastDay(d)) refuse(`This deal took episodes until ${lastDay(d)}.`);
@@ -174,8 +220,11 @@ export function useProofWrite() {
             if (nowIso() < r.held_until) refuse(`The read is confirmed from ${r.held_until.replace("T", " ")} UTC.`);
             result = await contract.confirm(vars.readId, onProgress);
             const state = result.returned ?? (await contract.getRead(vars.readId)).state;
+            const deal = await contract.getDeal(r.deal_id);
             note =
-              state === "paid"
+              state === "paid" && isUsdc(deal)
+                ? `Confirmed: an order of ${formatAmount(deal, r.price)} to the show's wallet is made; the relayer settles it from the escrow on Base.`
+                : state === "paid"
                 ? "Confirmed: the price is credited to the wallet the show's feed declares."
                 : state === "awaiting_wallet"
                   ? "Confirmed: the price is held until the show declares a GenLayer wallet in its feed."
@@ -187,7 +236,8 @@ export function useProofWrite() {
             dealId = r.deal_id;
             if (r.state !== "held") refuse("Only a read waiting for confirmation can be disputed.");
             if (r.disputed_by) refuse("This read has been disputed already.");
-            const stake = wei(r.price) / STAKE_DIVISOR;
+            const deal = await contract.getDeal(r.deal_id);
+            const stake = isUsdc(deal) ? ESCROW_STAKE_WEI : wei(r.price) / STAKE_DIVISOR;
             const owed = await contract.owedTo(address);
             if (owed < stake) {
               onProgress({ step: "awaiting_wallet", message: `First, deposit the ${formatGen(stake, 4)} GEN stake: approve it in your wallet.` });
@@ -198,7 +248,9 @@ export function useProofWrite() {
             const d = parseJson<Reading>(after.dispute_json, {});
             note =
               after.state === "disputed"
-                ? `Upheld (${d.code ?? "the read is gone"}): your stake and 10% of the price are credited to you.`
+                ? isUsdc(deal)
+                  ? `Upheld (${d.code ?? "the read is gone"}): your GEN stake is credited back and 10% of the price is ordered to you in USDC on Base.`
+                  : `Upheld (${d.code ?? "the read is gone"}): your stake and 10% of the price are credited to you.`
                 : after.disputed_by
                   ? "Dismissed: read again, the episode still carries the read. Your stake joins the show's price."
                   : "The validators could not read the episode right now; nothing was staked.";
@@ -209,7 +261,10 @@ export function useProofWrite() {
             dealId = r.deal_id;
             if (r.state !== "awaiting_wallet") refuse("This read is not waiting for a wallet.");
             result = await contract.claim(vars.readId, onProgress);
-            note = `Sent to ${String(result.returned ?? "the show's wallet")}, credited for it to withdraw.`;
+            const deal = await contract.getDeal(r.deal_id);
+            note = isUsdc(deal)
+              ? `Ordered to ${String(result.returned ?? "the show's wallet")}: the relayer settles it from the escrow on Base.`
+              : `Sent to ${String(result.returned ?? "the show's wallet")}, credited for it to withdraw.`;
             break;
           }
           case "close": {
@@ -246,6 +301,8 @@ export function useProofWrite() {
     },
     onSuccess: ({ dealId, readId, txHash, kind, note }) => {
       if (contract) mergeFresh(qc, contract, dealId, readId);
+      // A confirm, claim or upheld dispute on a USDC deal makes an order: ask the relayer to carry it now (it also runs on a schedule).
+      if (["confirm", "claim", "dispute"].includes(kind)) fetch(`/api/relay?network=${currentNetwork().id}`, { method: "POST" }).then(() => qc.invalidateQueries({ queryKey: registryKey() })).catch(() => {});
       qc.invalidateQueries({ queryKey: ["genBalance"] });
       qc.invalidateQueries({ queryKey: ["owed"] });
       success(`${WRITE_LABEL[kind]} confirmed`, { description: `${note} Tx ${txHash.slice(0, 10)}... is ACCEPTED by validator consensus.`, duration: 10000 });
@@ -253,4 +310,42 @@ export function useProofWrite() {
   });
 
   return { write: mutation.mutate, writeAsync: mutation.mutateAsync, pending, isPending: mutation.isPending };
+}
+
+// A funded escrow whose binding on GenLayer did not go through: the form offers to bind it again instead of funding another.
+const PENDING_KEY = "readproof_pending_escrow";
+export type PendingEscrow = { escrowId: string; network: string; input: Omit<OpenDealInput, "price"> & { price: string } };
+function savePendingEscrow(p: PendingEscrow) {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+  } catch {}
+}
+function clearPendingEscrow() {
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {}
+}
+export function pendingEscrow(): PendingEscrow | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) || "null");
+    return p && p.network === currentNetwork().id ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+/** USDC orders (from the registry snapshot) and whether each is settled on Base, newest first. */
+export function useOrders() {
+  const { orders, fetchedAt } = useRegistry();
+  return useQuery({
+    queryKey: ["orders", currentNetwork().id, fetchedAt, orders.length],
+    enabled: orders.length > 0,
+    queryFn: async () => {
+      const { isSettled } = await import("../escrow");
+      const settled = await Promise.all(orders.map((o) => isSettled(o.escrow, o.id).catch(() => null)));
+      return orders.map((o, i) => ({ ...o, settled: settled[i] })).reverse();
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
 }

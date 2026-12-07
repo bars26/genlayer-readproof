@@ -27,6 +27,22 @@ export interface Deal {
   n_delivered: Num;
   state: "open" | "closed";
   history_json: string;
+  /** USDC deals: the ReadEscrow deal id on Base Sepolia ("" = a GEN deal); amounts are then in USDC units (6 decimals). */
+  escrow?: string;
+  /** USDC deals: when the escrow returns what is left to the sponsor (UTC). */
+  refund_after?: string;
+}
+
+/** A USDC payment ReadProof decided: the relayer carries it to ReadEscrow.settle on Base Sepolia. */
+export interface Order {
+  id: string;
+  deal_id: string;
+  read_id: string;
+  escrow: string;
+  to: string;
+  amount: Num;
+  kind: "price" | "bounty";
+  made_at: string;
 }
 
 export interface Read {
@@ -162,6 +178,13 @@ export const STATE_TEXT: Record<ReadState, string> = {
   returned: "Never claimed: the price went back to the sponsor",
   refused: "Nothing reserved; the episode can be submitted again",
 };
+/** On a USDC deal, payments are orders the relayer settles from the escrow on Base. */
+export const STATE_TEXT_USDC: Partial<Record<ReadState, string>> = {
+  paid: "Ordered in USDC to the wallet the show's feed declares, paid from the escrow on Base",
+  awaiting_wallet: "Confirmed: the price waits for the show to declare a wallet in its feed (the escrow keeps it until its refund date)",
+  disputed: "Disputed and upheld: the disputer's GEN stake came back and 10% of the price was ordered to them in USDC; the rest went back to the deal",
+  returned: "Never claimed: the price stays in the escrow, which returns it to the sponsor after its refund date",
+};
 
 export const CODE_LABEL: Record<string, string> = {
   delivered: "sponsor message with every talking point",
@@ -180,3 +203,11 @@ export const CODE_LABEL: Record<string, string> = {
   not_a_read: "named, but not in a sponsor message",
   points_missing: "talking points left out",
 };
+
+export const isUsdc = (d?: Pick<Deal, "escrow"> | null) => !!d?.escrow;
+/** An amount of the deal's currency: GEN (18 decimals) or USDC on Base (6 decimals). */
+export function formatAmount(d: Pick<Deal, "escrow"> | null | undefined, v: Num | undefined, digits = 2): string {
+  return isUsdc(d) ? `${(Number(wei(v)) / 1e6).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: 6 })} USDC` : `${formatGen(v, digits)} GEN`;
+}
+/** A dispute on a USDC deal stakes this much GEN (the contract's _ESCROW_STAKE); on a GEN deal a tenth of the price. */
+export const ESCROW_STAKE_WEI = 5n * 10n ** 16n;

@@ -3,11 +3,15 @@
 import { ExternalLink, Loader2, Mic } from "lucide-react";
 import {
   CODE_LABEL,
+  ESCROW_STAKE_WEI,
   STAKE_DIVISOR,
   STATE_TEXT,
+  STATE_TEXT_USDC,
   VERDICT_STYLE,
   appleUrl,
+  formatAmount,
   formatGen,
+  isUsdc,
   lastDay,
   parseJson,
   pointsOf,
@@ -23,6 +27,7 @@ import { useWallet } from "@/lib/genlayer/wallet";
 import { useProofWrite } from "@/lib/hooks/useReadProof";
 import { useNow } from "@/lib/hooks/useNow";
 import { addressUrl, currentNetwork } from "@/lib/network";
+import { escrowUrl } from "@/lib/escrow";
 import { Button } from "./ui/button";
 
 const short = (a: string) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
@@ -89,9 +94,9 @@ function ReadRow({ read: r, deal }: { read: Read; deal: Deal }) {
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        {STATE_TEXT[r.state]}
+        {(isUsdc(deal) && STATE_TEXT_USDC[r.state]) || STATE_TEXT[r.state]}
         {r.state === "held" ? ` (confirmable from ${r.held_until.replace("T", " ")} UTC)` : ""}
-        {Number(r.price) > 0 ? ` · price ${formatGen(r.price, 3)} GEN` : ""}
+        {Number(r.price) > 0 ? ` · price ${formatAmount(deal, r.price, 3)}` : ""}
         {bonus > 0n ? ` + ${formatGen(bonus, 3)} GEN from a dismissed dispute` : ""} · submitted by <span className="mono">{short(r.submitter)}</span>
       </p>
       {isConnected && (
@@ -103,7 +108,7 @@ function ReadRow({ read: r, deal }: { read: Read; deal: Deal }) {
           )}
           {r.state === "held" && !r.disputed_by && (
             <Button size="sm" variant="outline" onClick={() => write({ kind: "dispute", readId: r.id })} disabled={!!pending}>
-              {busy("dispute") && <Loader2 className="w-4 h-4 animate-spin" />} Dispute (stake {formatGen(wei(r.price) / STAKE_DIVISOR, 3)} GEN)
+              {busy("dispute") && <Loader2 className="w-4 h-4 animate-spin" />} Dispute (stake {formatGen(isUsdc(deal) ? ESCROW_STAKE_WEI : wei(r.price) / STAKE_DIVISOR, 3)} GEN)
             </Button>
           )}
           {r.state === "awaiting_wallet" && (
@@ -132,6 +137,17 @@ export function DealCard({ deal: d, reads }: { deal: Deal; reads: Read[] }) {
           <span className={`rounded-full border px-2 py-0.5 font-medium ${taking ? "bg-[#FBE5E2] text-[#A7342A] border-[#F2C2BC]" : "bg-muted text-muted-foreground"}`}>
             {taking ? "● on air: taking episodes" : d.state === "open" ? "window over" : "closed"}
           </span>
+          {isUsdc(d) && (
+            <a
+              href={escrowUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-[#B9CCF5] bg-[#EEF3FE] px-2 py-0.5 font-medium text-[#2A4FA8] hover:underline"
+              title={`ReadEscrow deal ${d.escrow} on Base Sepolia; what is not paid returns to the sponsor after ${d.refund_after?.replace("T", " ")} UTC`}
+            >
+              USDC escrow on Base · {d.escrow!.slice(0, 10)}…
+            </a>
+          )}
         </div>
         <h3 className="display text-2xl leading-tight flex items-center gap-2">
           <Mic className="w-5 h-5 text-[#E4503F]" /> {d.brand} <span className="text-muted-foreground font-normal">on</span> {d.show}
@@ -153,12 +169,12 @@ export function DealCard({ deal: d, reads }: { deal: Deal; reads: Read[] }) {
         <dl className="grid grid-cols-3 gap-2 text-xs pt-1">
           <div className="rounded-lg bg-muted/60 p-2">
             <dt className="text-muted-foreground">per read</dt>
-            <dd className="display text-xl">{formatGen(d.price, 3)} GEN</dd>
+            <dd className="display text-xl">{formatAmount(d, d.price, isUsdc(d) ? 2 : 3)}</dd>
           </div>
           <div className="rounded-lg bg-muted/60 p-2">
             <dt className="text-muted-foreground">budget left / reserved</dt>
             <dd className="display text-xl">
-              {formatGen(d.budget, 2)} / {formatGen(d.reserved, 2)}
+              {isUsdc(d) ? `${formatAmount(d, d.budget).replace(" USDC", "")} / ${formatAmount(d, d.reserved).replace(" USDC", "")}` : `${formatGen(d.budget, 2)} / ${formatGen(d.reserved, 2)}`}
             </dd>
           </div>
           <div className="rounded-lg bg-muted/60 p-2">
@@ -173,18 +189,25 @@ export function DealCard({ deal: d, reads }: { deal: Deal; reads: Read[] }) {
           <a href={addressUrl(net, d.sponsor)} target="_blank" rel="noopener noreferrer" className="mono hover:underline">
             {short(d.sponsor)}
           </a>{" "}
-          · paid {formatGen(d.paid_total, 3)} GEN ·{" "}
+          · paid {formatAmount(d, d.paid_total, isUsdc(d) ? 2 : 3)}
+          {isUsdc(d) ? ` · escrow returns the rest after ${d.refund_after?.slice(0, 10)}` : ""} ·{" "}
           <a href={d.feed} target="_blank" rel="noopener noreferrer" className="hover:underline">
             feed <ExternalLink className="inline w-3 h-3" />
           </a>{" "}
-          ·{" "}
-          <a href={appleUrl(d.apple_id)} target="_blank" rel="noopener noreferrer" className="hover:underline">
-            Apple id {d.apple_id} <ExternalLink className="inline w-3 h-3" />
-          </a>
+          {d.apple_id ? (
+            <>
+              ·{" "}
+              <a href={appleUrl(d.apple_id)} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                Apple id {d.apple_id} <ExternalLink className="inline w-3 h-3" />
+              </a>
+            </>
+          ) : (
+            " · feed only (no Apple listing)"
+          )}
         </p>
         {isConnected && d.state === "open" && todayUtc() > lastDay(d) && (
           <Button size="sm" variant="outline" onClick={() => write({ kind: "close", dealId: d.id })} disabled={!!pending}>
-            {pending === `close:${d.id}` && <Loader2 className="w-4 h-4 animate-spin" />} Close and return the unreserved budget
+            {pending === `close:${d.id}` && <Loader2 className="w-4 h-4 animate-spin" />} {isUsdc(d) ? "Close the deal (the escrow returns the rest after its refund date)" : "Close and return the unreserved budget"}
           </Button>
         )}
       </div>

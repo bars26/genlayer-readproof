@@ -1,6 +1,6 @@
 /**
- * ReadProof runs on GenLayer Studio. Its source carries the Bradbury header switch, so a Bradbury deployment can be added
- * with NEXT_PUBLIC_BRADBURY_CONTRACT; until then the app is Studio only. NEXT_PUBLIC_STUDIO_CONTRACT overrides the address.
+ * ReadProof runs on GenLayer Studio and on Bradbury testnet (Phase 3, GenVM v0.4); USDC deals settle on Base Sepolia
+ * (lib/escrow.ts). NEXT_PUBLIC_STUDIO_CONTRACT and NEXT_PUBLIC_BRADBURY_CONTRACT override the addresses.
  */
 
 export type NetworkId = "bradbury" | "studio";
@@ -30,8 +30,8 @@ export const NETWORKS: Record<NetworkId, Network> = {
     chainId: 4221,
     chainName: "GenLayer Bradbury Testnet",
     rpc: "https://rpc.testnet-chain.genlayer.com",
-    readRpc: "https://rpc-bradbury.genlayer.com",
-    explorer: "https://explorer-bradbury.genlayer.com",
+    readRpc: "https://rpc.bradbury.genlayer.com",
+    explorer: "https://scan.bradbury.genlayer.com",
     contract: process.env.NEXT_PUBLIC_BRADBURY_CONTRACT || "",
     faucet: "https://testnet-faucet.genlayer.foundation",
     rateLimited: false,
@@ -45,7 +45,7 @@ export const NETWORKS: Record<NetworkId, Network> = {
     rpc: "https://studio.genlayer.com/api",
     readRpc: "https://studio.genlayer.com/api",
     explorer: "https://explorer-studio.genlayer.com",
-    contract: process.env.NEXT_PUBLIC_STUDIO_CONTRACT || "0xe22705C4D38ce2dd6df160F650770606F3851042",
+    contract: process.env.NEXT_PUBLIC_STUDIO_CONTRACT || "0xeEECd1f439A114005A004a615b37313965237774",
     faucet: "",
     rateLimited: true,
   },

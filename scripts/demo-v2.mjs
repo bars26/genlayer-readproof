@@ -80,10 +80,10 @@ async function relayAll() {
   return done;
 }
 
-async function openEscrowDeal(name, terms, slots, refundAfter) {
+async function openEscrowDeal(name, terms, slots, refundAfter, salt = name) {
   const t = { ...terms, terms: termsHash(terms) };
   const base = await step(`Base: the sponsor funds ReadEscrow for ${name}`, async () => {
-    const r = await openDeal(keys.ops(), ESCROW, { salt: `${CONTRACT}:${name}`, court: CONTRACT, relayer: RELAYER, terms: t.terms,
+    const r = await openDeal(keys.ops(), ESCROW, { salt: `${CONTRACT}:${salt}`, court: CONTRACT, relayer: RELAYER, terms: t.terms,
       price: PRICE, slots, refundAfter: Math.floor(Date.parse(refundAfter) / 1000) });
     console.log(`  escrow deal ${r.id} ${BASESCAN}/tx/${r.openTx}`);
     return { ...r, terms: t.terms };
@@ -156,7 +156,12 @@ await step("books after the confirmations (Podnews declares no wallet: the price
 if (process.env.DEMO_FEED) {
   const DEMO = { feed: process.env.DEMO_FEED, appleId: "", brand: "Lumen Notes", code: "LUMEN20",
     points: "notes that sync offline | end-to-end encrypted", start: "2026-12-01", end: "2026-12-14", survivalDays: 1 };
-  const demo = await openEscrowDeal("the demo show", DEMO, 2, "2026-12-31T00:00:00Z");
+  // An escrow that refunds on 31 Dec is refused: the deal needs the window, 14 days' grace, survival and 7 days.
+  const early = await openEscrowDeal("the demo show, refunding too early", DEMO, 2, "2026-12-31T00:00:00Z");
+  await step("refused: the escrow refunds before the deal can settle", async () => {
+    await write(C.sponsor, "sponsor", "open_escrow_deal", [...early.args, early.base.id], 0n, { expectError: true });
+  });
+  const demo = await openEscrowDeal("the demo show", DEMO, 2, "2027-01-05T00:00:00Z", "the demo show (refund 5 Jan)");
   const demoDeal = await step("open: the demo show (feed-only), paid in USDC", async () => {
     const id = `deal_${await count("get_deals")}`;
     await write(C.sponsor, "sponsor", "open_escrow_deal", [...demo.args, demo.base.id]);

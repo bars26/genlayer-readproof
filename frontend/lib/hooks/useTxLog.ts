@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export type TxKind = "open" | "deliver" | "confirm" | "dispute" | "claim" | "close" | "reclaim" | "withdraw";
+export type TxKind = "open" | "open_usdc" | "deliver" | "confirm" | "dispute" | "claim" | "close" | "reclaim" | "withdraw";
 export type TxState = "estimating" | "awaiting_wallet" | "confirming" | "accepted" | "failed";
 
 export interface TxEntry {

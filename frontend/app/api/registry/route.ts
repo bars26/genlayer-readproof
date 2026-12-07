@@ -10,14 +10,14 @@ import { NETWORKS, networkFrom, type NetworkId } from "@/lib/network";
  * GenLayer Studio rate-limits per IP and counts contract reads (`gen_call`) in the same
  * 30-per-minute bucket as `eth_sendRawTransaction`. Reading the registry from the visitor's
  * browser would spend the budget the visitor needs for their own transactions, so it is read
- * here, with `get_deals` and `get_reads` calls of up to 100 items,
+ * here, with `get_deals`, `get_reads` and `get_orders` calls of up to 100 items,
  * and served from the CDN. On Bradbury, reads go to a GenLayer node RPC (the chain RPC does not answer gen_call).
  */
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type Snapshot = { deals: unknown[]; reads: unknown[]; fetchedAt: string };
+type Snapshot = { deals: unknown[]; reads: unknown[]; orders: unknown[]; fetchedAt: string };
 const memo: Partial<Record<NetworkId, { at: number; data: Snapshot }>> = {};
 const MEMO_MS = 10_000;
 const PAGE = 100;
@@ -57,8 +57,8 @@ async function load(id: NetworkId): Promise<Snapshot> {
       ? createBradburyClient({ chain: testnetBradbury, endpoint: net.readRpc } as any)
       : createClient({ chain: studionet, endpoint: net.readRpc } as any);
   client.contractAddress = net.contract;
-  const [deals, reads] = await Promise.all([readAll(client, "get_deals"), readAll(client, "get_reads")]);
-  return { deals, reads, fetchedAt: new Date().toISOString() };
+  const [deals, reads, orders] = await Promise.all([readAll(client, "get_deals"), readAll(client, "get_reads"), readAll(client, "get_orders")]);
+  return { deals, reads, orders, fetchedAt: new Date().toISOString() };
 }
 
 export async function GET(request: Request) {

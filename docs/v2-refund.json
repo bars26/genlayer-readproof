@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "name": "refund before refundAfter",
+      "at": "2026-12-07T14:28:56.754Z",
+      "refused": "ReadEscrow:too-early"
+    }
+  ],
+  "deal": {
+    "id": "0xc82917ee5c4cb4773cb09b85e0fe7e75589fe323bbcea7be72f5b00548f3e270",
+    "approveTx": "0xfef6f4aa902be1c92984a486c04d7616ea695643b9df4f0f57645efde5636813",
+    "openTx": "0x4559a6a5ebd15b5c4d9d69832f76826825a65fe3bc3674088f6a20bf1862fd32",
+    "refundAfter": "2026-12-07T15:29:53.000Z",
+    "price": "250000"
+  }
+}

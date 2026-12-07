@@ -7,6 +7,7 @@ import { EpisodeCheck } from "@/components/EpisodeCheck";
 import { Navbar } from "@/components/Navbar";
 import { OpenDealModal, type DealPrefill } from "@/components/OpenDealModal";
 import { OwedCard } from "@/components/OwedCard";
+import { OrdersPanel } from "@/components/OrdersPanel";
 import { TransactionPanel } from "@/components/TransactionPanel";
 import { Button } from "@/components/ui/button";
 import { formatGen, wei } from "@/lib/contracts/types";
@@ -38,7 +39,7 @@ export default function HomePage() {
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E4503F]">● Host-read podcast ads, paid when they air</p>
               <h1 className="display text-5xl md:text-6xl leading-[1.02]">Did the host actually read it?</h1>
               <p className="text-lg text-muted-foreground">
-                Independent shows sell host-read ads on trust and invoices; sponsors check by listening. ReadProof escrows the fee in GEN, and
+                Independent shows sell host-read ads on trust and invoices; sponsors check by listening. ReadProof escrows the fee (in GEN on GenLayer, or in USDC on Base), and
                 GenLayer validators read the episode&apos;s own transcript, the show&apos;s feed and Apple&apos;s directory before the show is paid.
               </p>
               <dl className="flex gap-8 pt-1">
@@ -105,6 +106,11 @@ export default function HomePage() {
               <div className="brand-card p-5 space-y-3 text-sm">
                 <h3 className="display text-xl">How a read is checked</h3>
                 <p>
+                  <strong>Paid in USDC, judged on GenLayer.</strong> A sponsor can fund a ReadEscrow deal on Base Sepolia instead of depositing
+                  GEN. Validators read that escrow on Base before they bind it: it must be the sponsor&apos;s, name this contract as its court,
+                  commit to the exact terms (a hash), be fully funded and stay funded until every read can be confirmed.
+                </p>
+                <p>
                   <strong>One show, two directories.</strong> When a deal is booked, validators check that Apple Podcasts lists the given id with exactly
                   the given feed, so the feed and Apple describe the same show.
                 </p>
@@ -129,11 +135,12 @@ export default function HomePage() {
                   10% of the price at stake: upheld pays the disputer, dismissed pays the show (unless the read fails at confirmation).
                 </p>
                 <p>
-                  <strong>The show is paid where it says.</strong> The price goes to the GenLayer wallet the show declares in its own feed
+                  <strong>The show is paid where it says.</strong> The price goes to the wallet the show declares in its own feed
                   (<span className="mono">&lt;podcast:txt purpose=&quot;genlayer&quot;&gt;</span>, the Podcasting 2.0 ownership tag), held until
-                  it does; only Withdraw sends GEN.
+                  it does: in GEN on GenLayer, or in USDC from the deal&apos;s escrow on Base.
                 </p>
               </div>
+              <OrdersPanel />
               <OwedCard />
               <TransactionPanel />
             </aside>
