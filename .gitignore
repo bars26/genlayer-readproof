@@ -31,3 +31,7 @@ artifacts/
 .vercel
 *.tsbuildinfo
 /frontend/.vercel
+
+# Foundry
+/evm/cache
+/evm/out

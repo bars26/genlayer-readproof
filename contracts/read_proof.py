@@ -8,6 +8,11 @@ code; the model only judges, on the passages around the mentions, whether this i
 conveys each paid talking point. A delivered read is paid once the episode has stood the survival period, to the
 GenLayer wallet the show declares in its own feed (<podcast:txt purpose="genlayer">), and can be disputed with a stake
 before that.
+
+v2: a deal can be paid in USDC on Base instead of GEN. The sponsor funds it in ReadEscrow on Base Sepolia first; the
+validators read that record from Base and accept the deal only if it names this contract, these exact terms and this
+sponsor, fully funded. Every payment ReadProof decides becomes an order that the deal's relayer carries to ReadEscrow
+once; what is never ordered goes back to the sponsor on Base. A deal can also leave out Apple (feed-only).
 """
 
 import hashlib
@@ -18,8 +23,9 @@ from dataclasses import dataclass
 
 import genlayer
 
-# One source for both networks. Only the header above differs: GenLayer Studio runs the py-genlayer runner named
-# there, Bradbury testnet (Phase 2) runs `py-genlayer:babwp9t37…` with the newer `import genlayer as gl` API.
+# One source for both networks. GenLayer Studio runs the py-genlayer runner named above; Bradbury testnet (Phase 3)
+# runs contracts/read_proof.bradbury.py, this program with the GenVM v0.4 header and the `import genlayer as gl` API
+# (scripts/bradbury_source.py writes it).
 if hasattr(genlayer, "gl"):  # GenLayer Studio
     from genlayer import *
 
@@ -41,7 +47,7 @@ if hasattr(genlayer, "gl"):  # GenLayer Studio
 
     def _send(to: Address, amount: int) -> None:
         _Wallet(to).emit_transfer(value=u256(amount))
-else:  # Bradbury Phase 2
+else:  # Bradbury Phase 3
     import genlayer as gl
     from genlayer.types import *
     from genlayer.storage import TreeMap
@@ -87,6 +93,12 @@ _MAX_FEED_BYTES = 8_000_000
 _MAX_TRANSCRIPT_BYTES = 3_000_000
 _HISTORY_LIMIT = 16
 _APPLE = "https://itunes.apple.com/lookup"
+_BASE_RPC = "https://sepolia.base.org"  # Base Sepolia, chain 84532
+_DEALS_SEL = "0x81cd872a"  # ReadEscrow.deals(bytes32), returning these fields:
+_ESCROW_FIELDS = ("sponsor", "relayer", "court", "terms", "price", "slots", "orders", "refund_after", "balance")
+_ESCROW_STAKE = 5 * 10**16  # a dispute on a USDC deal stakes 0.05 GEN
+_SETTLE_MARGIN = 2 * _DAY  # orders stop two days before the escrow returns to the sponsor
+_MIN_SETTLE_DAYS = 7  # the escrow returns no earlier than 7 days after every read of the deal can be confirmed
 _HEADERS = {"user-agent": "ReadProof/1.0 (GenLayer; github.com/bars26/genlayer-readproof)"}
 _WALLET_RE = re.compile(r"genlayer[^0-9a-zA-Z]{0,24}(?:wallet|address)?[^0-9a-zA-Z]{0,8}(0x[0-9a-fA-F]{40})", re.I)
 _TXT_RE = re.compile(r'<podcast:txt[^>]*purpose="genlayer"[^>]*>\s*(?:<!\[CDATA\[)?\s*(0x[0-9a-fA-F]{40})', re.I)
@@ -402,15 +414,17 @@ def read_delivery(feed: str, apple_id: str, guid: str, brand: str, code: str, po
         return rule(INELIGIBLE, "no_date")
     if not start <= ep["published"][:10] <= end:
         return rule(INELIGIBLE, "outside_window")
-    ast, show = apple_show(apple_id)
-    if ast == "error":
-        return {"state": "error", "what": "apple"}
-    match = _apple_match(show["episodes"], guid, ep["title"], ep["published"], ep["audio"]) if ast == "ok" else {}
-    facts["apple"] = match
-    if not match:
-        return rule(UNCLEAR, "apple_missing")
-    if not match["released"] or abs(_seconds(match["released"]) - _seconds(ep["published"])) > _DATE_TOLERANCE:
-        return rule(INELIGIBLE, "date_mismatch")
+    facts["apple"] = {}
+    if apple_id:  # a feed-only deal (no Apple id) takes the feed's own date
+        ast, show = apple_show(apple_id)
+        if ast == "error":
+            return {"state": "error", "what": "apple"}
+        match = _apple_match(show["episodes"], guid, ep["title"], ep["published"], ep["audio"]) if ast == "ok" else {}
+        facts["apple"] = match
+        if not match:
+            return rule(UNCLEAR, "apple_missing")
+        if not match["released"] or abs(_seconds(match["released"]) - _seconds(ep["published"])) > _DATE_TOLERANCE:
+            return rule(INELIGIBLE, "date_mismatch")
     tr = _transcript(ep["transcripts"])
     facts["transcript"] = tr
     if not tr:
@@ -470,11 +484,32 @@ def show_check(feed: str, apple_id: str) -> dict:
     fs, f = read_feed(feed)
     if fs != "ok":
         return {"state": "error" if fs == "error" else "none", "what": "feed"}
+    if not apple_id:
+        return {"state": "ok", "show": f["title"], "apple_name": "", "apple_feed": "", "same": True, "wallet": f["wallet"]}
     ast, show = apple_show(apple_id)
     if ast != "ok":
         return {"state": ast, "what": "apple"}
     return {"state": "ok", "show": f["title"], "apple_name": show["name"], "apple_feed": show["feed"],
             "same": same_url(show["feed"], feed), "wallet": f["wallet"]}
+
+
+def terms_hash(feed: str, apple_id: str, brand: str, code: str, points: list, start: str, end: str, survival: int) -> str:
+    """What a ReadEscrow deal commits to on Base: sha256 of the terms as compact JSON (JSON.stringify in the app)."""
+    t = [feed, apple_id, brand, code, points, start, end, int(survival)]
+    return "0x" + _sha256(json.dumps(t, separators=(",", ":"), ensure_ascii=False))
+
+
+def escrow_record(escrow: str, deal: str) -> dict:
+    """ReadEscrow.deals(deal) on Base Sepolia, read by every validator: {"state": "ok", ...} or {"state": "error"}."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_call",
+                       "params": [{"to": escrow, "data": _DEALS_SEL + deal[2:]}, "latest"]})
+    try:
+        res = gl.nondet.web.post(_BASE_RPC, body=body, headers={"content-type": "application/json", **_HEADERS})
+        w = [json.loads(res.body)["result"][2 + 64 * i:66 + 64 * i] for i in range(9)]
+        out = {k: "0x" + w[i][24 if i < 3 else 0:] if i < 4 else int(w[i], 16) for i, k in enumerate(_ESCROW_FIELDS)}
+    except Exception:
+        return {"state": "error"}
+    return dict(out, state="ok" if len(w[8]) == 64 else "error")
 
 
 def same_reading(a: dict, b: dict) -> bool:
@@ -505,21 +540,37 @@ def _validator(read):
 
 
 CODE_TEXT = {
-    "delivered": "The episode carries the sponsor message the deal asked for, and Apple's directory lists it on the same date",
-    "no_date": "The episode in the feed has no publication date",
-    "outside_window": "The episode was not published within the deal's window",
-    "apple_missing": "Apple's directory does not list this episode yet (Apple lists a show's 200 latest episodes)",
-    "date_mismatch": "The feed's publication date and Apple's differ by more than two days",
-    "no_transcript": "The episode lists no transcript in a format ReadProof reads",
-    "transcript_unreadable": "The episode's transcript could not be read",
-    "transcript_gone": "The episode's transcript is no longer published (404)",
-    "already_delivered": "This episode already delivered a read for this deal, under another guid or record",
-    "different_episode": "The guid now points to a different episode than the one that was delivered",
+    "delivered": "The episode carries the sponsor message the deal asked for",
+    "no_date": "The episode has no publication date",
+    "outside_window": "The episode is outside the deal's window",
+    "apple_missing": "Apple does not list this episode yet (it lists a show's 200 latest)",
+    "date_mismatch": "The feed's date and Apple's differ by over two days",
+    "no_transcript": "The episode lists no transcript ReadProof reads",
+    "transcript_unreadable": "The transcript could not be read",
+    "transcript_gone": "The transcript is no longer published (404)",
+    "already_delivered": "This episode already delivered a read for this deal",
+    "different_episode": "The guid now points to another episode than the one delivered",
     "no_mention": "The transcript never names the sponsor",
-    "no_code": "The transcript does not carry the deal's promo code",
+    "no_code": "The transcript lacks the deal's promo code",
     "not_a_read": "The sponsor is named, but not in a sponsor message",
-    "points_missing": "The sponsor message leaves out talking points the deal paid for",
+    "points_missing": "The sponsor message leaves out paid talking points",
 }
+
+
+def _page(m, prefix: str, total, offset, limit: int) -> list:
+    start = max(int(offset), 0)
+    return [m[f"{prefix}_{i}"] for i in range(start, min(int(total), start + max(limit, 0)))]
+
+
+def _retry(what: str):
+    return _Err(f"{what} could not be read right now; try again")
+
+
+def _exact(read):
+    def validator_fn(leader_result) -> bool:
+        return isinstance(leader_result, gl.vm.Return) and leader_result.calldata == read()
+
+    return validator_fn
 
 
 def _wallet_ok(text: str) -> bool:
@@ -550,6 +601,22 @@ class Deal:
     n_delivered: u256
     state: str  # "open" or "closed"
     history_json: str
+    escrow: str  # USDC deals: the ReadEscrow deal id on Base ("" = a GEN deal); amounts are then in USDC units
+    refund_after: str  # USDC deals: when the escrow returns what is left to the sponsor (UTC)
+
+
+@_allow_storage
+@dataclass
+class Order:
+    """A USDC payment ReadProof decided, for the deal's relayer to carry to ReadEscrow on Base, once."""
+    id: str
+    deal_id: str
+    read_id: str
+    escrow: str
+    to: str
+    amount: u256
+    kind: str  # "price" (to the show) or "bounty" (to an upheld disputer)
+    made_at: str
 
 
 @_allow_storage
@@ -590,8 +657,15 @@ class ReadProof(_Contract):
     held_total: u256  # prices waiting for a wallet in the show's feed
     owed_total: u256
     withdrawn_total: u256
+    escrow: str  # ReadEscrow's address on Base Sepolia
+    orders: TreeMap[str, Order]
+    order_count: u256
 
-    def __init__(self):
+    def __init__(self, escrow: str = ""):
+        escrow = (escrow or "").strip().lower()
+        if escrow and not _wallet_ok(escrow):
+            raise _Err("escrow must be ReadEscrow's address")
+        self.escrow, self.order_count = escrow, u256(0)
         self.deal_count, self.read_count = u256(0), u256(0)
         self.budgets_total, self.reserved_total, self.held_total = u256(0), u256(0), u256(0)
         self.owed_total, self.withdrawn_total = u256(0), u256(0)
@@ -610,11 +684,22 @@ class ReadProof(_Contract):
             raise _Err(f"No deal with id {deal_id}")
         return self.deals[deal_id]
 
-    def _read(self, read_id: str) -> Read:
+    def _read(self, read_id: str, state: str = "") -> Read:
         read_id = self._text(read_id)
         if read_id not in self.reads:
             raise _Err(f"No read with id {read_id}")
-        return self.reads[read_id]
+        rd = self.reads[read_id]
+        if state and rd.state != state:
+            raise _Err(f"This read is {rd.state}, not {state}")
+        return rd
+
+    def _on_time(self, d: Deal) -> None:
+        if self._late(d):
+            raise _Err("The escrow is returning to the sponsor")
+
+    def _held_gen(self, d: Deal, rd: Read) -> int:
+        """The GEN a confirmed read waits with for the show's wallet: a USDC deal's waits on Base, beside it."""
+        return int(rd.bonus) if d.escrow else int(rd.host_share)
 
     def _log(self, d: Deal, event: str, **fields) -> None:
         history = json.loads(d.history_json or "[]")
@@ -640,18 +725,51 @@ class ReadProof(_Contract):
             self.owed[key] = u256(have - amount)
             self.owed_total = _plus(self.owed_total, -amount)
 
-    def _release(self, d: Deal, amount: int) -> None:
-        d.reserved = _plus(d.reserved, -amount)
-        self.reserved_total = _plus(self.reserved_total, -amount)
+    def _move(self, d: Deal, budget: int = 0, reserved: int = 0, stake: int = 0) -> None:
+        """Change a deal's budget and reserve (in its currency) and the GEN of a dismissed dispute's stake held with it.
+        The contract-wide totals count GEN only: a USDC deal's money is in ReadEscrow on Base."""
+        g = 0 if d.escrow else 1
+        d.budget = _plus(d.budget, budget)
+        d.reserved = _plus(d.reserved, reserved + stake * g)
+        self.budgets_total = _plus(self.budgets_total, budget * g)
+        self.reserved_total = _plus(self.reserved_total, reserved * g + stake)
+
+    def _release(self, d: Deal, amount: int, bonus: int = 0) -> None:
+        self._move(d, 0, -amount, -bonus)
 
     def _return(self, d: Deal, amount: int) -> None:
-        """GEN a read no longer earns goes back to its deal's budget, or to the sponsor once the deal has closed."""
+        """Money a read no longer earns goes back to its deal's budget, or to the sponsor once the deal has closed (for
+        a USDC deal, ReadEscrow returns it on Base: nothing is ordered for it)."""
         if d.state == "open":
-            d.budget = _plus(d.budget, amount)
-            self.budgets_total = _plus(self.budgets_total, amount)
+            self._move(d, amount)
         else:
-            self._credit(d.sponsor, amount)
+            if not d.escrow:
+                self._credit(d.sponsor, amount)
             d.returned_total = _plus(d.returned_total, amount)
+
+    def _late(self, d: Deal) -> bool:
+        """A USDC deal orders nothing within two days of its escrow returning to the sponsor."""
+        return bool(d.escrow) and _seconds(self._now()) >= _seconds(d.refund_after) - _SETTLE_MARGIN
+
+    def _pay(self, d: Deal, rd, to: str, amount: int, kind: str = "price") -> None:
+        """Pay `amount` of the deal's currency: GEN is credited here; USDC becomes an order for ReadEscrow."""
+        if not d.escrow:
+            self._credit(Address(to), amount)
+            return
+        oid = f"order_{int(self.order_count)}"
+        self.orders[oid] = Order(id=oid, deal_id=d.id, read_id=rd.id, escrow=d.escrow, to=to.lower(), amount=u256(amount),
+                                 kind=kind, made_at=self._now())
+        self.order_count = _plus(self.order_count, 1)
+        self._log(d, "ordered", order=oid, read=rd.id, kind=kind)
+
+    def _reading(self, d: Deal, guid: str) -> dict:
+        """Every validator's own ruling on episode `guid` for deal `d`, agreed as same_reading() says."""
+        a = (d.feed, d.apple_id, guid, d.brand, d.code, json.loads(d.points_json), d.start, d.end)
+
+        def reading() -> str:
+            return json.dumps(read_delivery(*a), sort_keys=True)
+
+        return json.loads(gl.vm.run_nondet(reading, _validator(reading)))
 
     def _why(self, verdict: str, code: str, r: dict) -> str:
         f = r.get("facts") or {}
@@ -697,19 +815,13 @@ class ReadProof(_Contract):
 
     # --- deals ---------------------------------------------------------------
 
-    @gl.public.write
-    def open_deal(self, feed: str, apple_id: str, brand: str, code: str, points: str, start: str, end: str,
-                  survival_days: int, price: int, slots: int) -> str:
-        """A sponsor books host-read sponsorships on a show: up to `slots` episodes published between `start` and `end`
-        that name `brand` in a sponsor message, carry `code` (optional) and convey each talking point (`points`, one
-        per line or separated by "|"), paid `price` each once the episode has stood `survival_days`. The budget comes
-        from the sponsor's deposit and stays committed until the window (plus 14 days) has passed. Validators check
-        that Apple's directory lists `apple_id` with this exact feed, so both sources describe one show."""
-        feed, apple_id, brand, code = self._text(feed), self._text(apple_id), self._text(brand), self._text(code)
+    def _terms(self, feed, apple_id, brand, code, points, start, end, survival_days) -> list:
+        """The deal's terms, checked: [feed, apple_id, brand, code, points, start, end, survival_days]."""
+        feed, apple_id, brand, code = map(self._text, (feed, apple_id, brand, code))
         if not re.match(r"^https?://\S{4,300}$", feed):
             raise _Err("feed must be the show's RSS feed URL")
-        if not re.match(r"^\d{4,12}$", apple_id):
-            raise _Err("apple_id must be the show's Apple Podcasts id (digits)")
+        if apple_id and not re.match(r"^\d{4,12}$", apple_id):
+            raise _Err("apple_id must be the show's Apple Podcasts id (digits), or empty")
         if not 2 <= len(brand) <= 60 or not re.search(r"[A-Za-z0-9]", brand):
             raise _Err("brand must be 2 to 60 characters")
         if len(code) > 40 or (code and len(_alnum(code)) < 3):
@@ -726,11 +838,9 @@ class ReadProof(_Contract):
         if _days(start) < _days(today) - _MAX_LOOKBACK_DAYS:
             raise _Err(f"start may be at most {_MAX_LOOKBACK_DAYS} days ago")
         survival = self._whole("survival_days", survival_days, 1, _MAX_SURVIVAL_DAYS)
-        n = self._whole("slots", slots, 1, _MAX_SLOTS)
-        each = self._whole("price", price, _MIN_PRICE, 10**30)
-        sponsor = gl.message.sender_address
-        self._take(sponsor, each * n, check=True)
+        return [feed, apple_id, brand, code, pts, start, end, survival]
 
+    def _show(self, feed: str, apple_id: str) -> dict:
         def check() -> str:
             return json.dumps(show_check(feed, apple_id), sort_keys=True)
 
@@ -738,20 +848,80 @@ class ReadProof(_Contract):
         if r["state"] == "none":
             raise _Err("The feed or the Apple Podcasts id does not exist")
         if r["state"] != "ok":
-            raise _Err(f"{'The feed' if r.get('what') == 'feed' else 'Apple Podcasts'} could not be read right now; try again")
+            raise _retry("The feed" if r.get("what") == "feed" else "Apple Podcasts")
         if not r["same"]:
             raise _Err(f"Apple lists id {apple_id} ({r['apple_name']}) with another feed: {r['apple_feed']}")
-        self._take(sponsor, each * n)
+        return r
+
+    def _new(self, t: list, r: dict, sponsor: Address, each: int, n: int, escrow: str = "", refund_after: str = "") -> str:
         deal_id = f"deal_{int(self.deal_count)}"
-        d = Deal(id=deal_id, sponsor=sponsor, feed=feed, apple_id=apple_id, show=r["show"] or r["apple_name"],
-                 brand=brand, code=code, points_json=json.dumps(pts), start=start, end=end, survival_days=u256(survival),
-                 price=u256(each), slots=u256(n), budget=u256(each * n), reserved=u256(0), paid_total=u256(0),
-                 returned_total=u256(0), n_submitted=u256(0), n_delivered=u256(0), state="open", history_json="[]")
+        d = Deal(id=deal_id, sponsor=sponsor, feed=t[0], apple_id=t[1], show=r["show"] or r["apple_name"],
+                 brand=t[2], code=t[3], points_json=json.dumps(t[4]), start=t[5], end=t[6], survival_days=u256(t[7]),
+                 price=u256(each), slots=u256(n), budget=u256(0), reserved=u256(0), paid_total=u256(0),
+                 returned_total=u256(0), n_submitted=u256(0), n_delivered=u256(0), state="open", history_json="[]",
+                 escrow=escrow, refund_after=refund_after)
         self._log(d, "opened", budget=str(each * n), wallet_in_feed=r["wallet"] or "none")
+        self._move(d, each * n)
         self.deals[deal_id] = d
         self.deal_count = _plus(self.deal_count, 1)
-        self.budgets_total = _plus(self.budgets_total, each * n)
         return deal_id
+
+    @gl.public.write
+    def open_deal(self, feed: str, apple_id: str, brand: str, code: str, points: str, start: str, end: str,
+                  survival_days: int, price: int, slots: int) -> str:
+        """A sponsor books host-read sponsorships on a show: up to `slots` episodes published between `start` and `end`
+        that name `brand` in a sponsor message, carry `code` (optional) and convey each talking point (`points`, one
+        per line or separated by "|"), paid `price` GEN each once the episode has stood `survival_days`. The budget
+        comes from the sponsor's deposit and stays committed until the window (plus 14 days) has passed. Validators
+        check that Apple's directory lists `apple_id` with this exact feed, so both sources describe one show (an empty
+        `apple_id` makes a feed-only deal)."""
+        t = self._terms(feed, apple_id, brand, code, points, start, end, survival_days)
+        n = self._whole("slots", slots, 1, _MAX_SLOTS)
+        each = self._whole("price", price, _MIN_PRICE, 10**30)
+        sponsor = gl.message.sender_address
+        self._take(sponsor, each * n, check=True)
+        r = self._show(t[0], t[1])
+        self._take(sponsor, each * n)
+        return self._new(t, r, sponsor, each, n)
+
+    @gl.public.write
+    def open_escrow_deal(self, feed: str, apple_id: str, brand: str, code: str, points: str, start: str, end: str,
+                         survival_days: int, escrow_deal: str) -> str:
+        """The same deal, paid in USDC on Base. The sponsor first opens and funds `escrow_deal` in ReadEscrow on Base
+        Sepolia, naming this contract and terms_hash() of these exact terms. Validators read that record from Base:
+        same sponsor, this contract, these terms, fully funded, nothing paid, and an escrow that stays until every read
+        can be confirmed (the window, 14 days for submissions, the survival period, then 7 more days). Price and slots
+        are the escrow's; one GenLayer deal per escrow."""
+        t = self._terms(feed, apple_id, brand, code, points, start, end, survival_days)
+        escrow_deal = self._text(escrow_deal).lower()
+        if not re.match(r"^0x[0-9a-f]{64}$", escrow_deal):
+            raise _Err("escrow_deal must be the ReadEscrow deal id (0x + 64 hex)")
+        if "escrow|" + escrow_deal in self.used:
+            raise _Err("This escrow already funds a deal")
+        escrow = self.escrow
+        if not escrow:
+            raise _Err("This contract was deployed without ReadEscrow")
+
+        def base() -> str:
+            return json.dumps(escrow_record(escrow, escrow_deal), sort_keys=True)
+
+        e = json.loads(gl.vm.run_nondet(base, _exact(base)))
+        sponsor = gl.message.sender_address
+        need = _seconds(t[6] + "T00:00:00") + (_GRACE_DAYS + t[7] + _MIN_SETTLE_DAYS) * _DAY
+        if e.get("state") != "ok":
+            raise _retry("Base Sepolia")
+        if e["sponsor"] == "0x" + "0" * 40:
+            raise _Err("ReadEscrow has no deal with this id")
+        for ok, why in ((e["sponsor"] == sponsor.as_hex.lower(), "was opened by another sponsor"),
+                        (e["court"] == gl.message.contract_address.as_hex.lower(), "names another court"),
+                        (e["terms"] == terms_hash(*t), "was funded for other terms"),
+                        (e["orders"] == 0 and e["balance"] == e["price"] * e["slots"], "is not fully funded"),
+                        (e["refund_after"] >= need, f"returns to the sponsor before {_iso(need)} UTC")):
+            if not ok:
+                raise _Err(f"The escrow {why}")
+        r = self._show(t[0], t[1])
+        self.used["escrow|" + escrow_deal] = f"deal_{int(self.deal_count)}"
+        return self._new(t, r, sponsor, e["price"], e["slots"], escrow_deal, _iso(e["refund_after"]))
 
     @gl.public.write
     def deliver(self, deal_id: str, guid: str) -> str:
@@ -769,17 +939,11 @@ class ReadProof(_Contract):
             raise _Err(f"This episode already delivered a read for this deal ({self.used[d.id + '|guid:' + guid]})")
         if int(d.budget) < int(d.price):
             raise _Err("Every slot of this deal is taken")
-        feed, apple_id, brand, code = d.feed, d.apple_id, d.brand, d.code
-        pts, start, end = json.loads(d.points_json), d.start, d.end
-
-        def reading() -> str:
-            return json.dumps(read_delivery(feed, apple_id, guid, brand, code, pts, start, end), sort_keys=True)
-
-        r = json.loads(gl.vm.run_nondet(reading, _validator(reading)))
+        r = self._reading(d, guid)
         if r["state"] == "none":
             raise _Err("The show's feed has no episode with this guid")
         if r["state"] != "ok":
-            raise _Err(f"{'The show feed' if r.get('what') == 'feed' else 'Apple Podcasts'} could not be read right now; try again")
+            raise _retry("The feed" if r.get("what") == "feed" else "Apple Podcasts")
         f = r["facts"]
         verdict, code_ = r["verdict"], r["code"]
         read_id = f"read_{int(self.read_count)}"
@@ -803,10 +967,7 @@ class ReadProof(_Contract):
         if verdict == DELIVERED:
             each = int(d.price)
             rd.price = u256(each)
-            d.budget = _plus(d.budget, -each)
-            d.reserved = _plus(d.reserved, each)
-            self.budgets_total = _plus(self.budgets_total, -each)
-            self.reserved_total = _plus(self.reserved_total, each)
+            self._move(d, -each, each)
             d.n_delivered = _plus(d.n_delivered, 1)
             for k in keys:
                 self.used[f"{d.id}|{k}"] = read_id
@@ -828,21 +989,13 @@ class ReadProof(_Contract):
         declares, or held for the show until it declares one. Anything else: the price goes back to the deal's budget
         (or to the sponsor if the deal has closed), and a dismissed dispute's stake back to the disputer. An unreadable
         source decides nothing."""
-        rd = self._read(read_id)
-        if rd.state != HELD:
-            raise _Err("This read is not waiting for confirmation")
+        rd = self._read(read_id, HELD)
         if self._now() < rd.held_until:
             raise _Err(f"The read is confirmed from {rd.held_until.replace('T', ' ')} UTC")
         d = self.deals[rd.deal_id]
-        feed, apple_id, guid, brand, code = d.feed, d.apple_id, rd.guid, d.brand, d.code
-        pts, start, end = json.loads(d.points_json), d.start, d.end
-
-        def current() -> str:
-            return json.dumps(read_delivery(feed, apple_id, guid, brand, code, pts, start, end), sort_keys=True)
-
-        r = json.loads(gl.vm.run_nondet(current, _validator(current)))
+        r = self._reading(d, rd.guid)
         if r["state"] == "error" or (r["state"] == "ok" and r["code"] in ("apple_missing", "transcript_unreadable")):
-            raise _Err("The show's feed, Apple Podcasts or the transcript could not be read right now; try again")
+            raise _retry("The feed, Apple or the transcript")
         delivered = json.loads(rd.reading_json).get("facts") or {}
         f = r.get("facts") or {}
         # Same episode as delivered: the guid is looked up, so it always "matches"; what must still match is something
@@ -859,30 +1012,37 @@ class ReadProof(_Contract):
             r["code"] = "gone_from_feed"
         elif r["verdict"] == DELIVERED and not same_episode:
             r["verdict"], r["code"] = INELIGIBLE, "different_episode"
+        late = self._late(d)
+        if late:  # the escrow is about to return to the sponsor: no order can be carried in time
+            stands, r["code"] = False, "escrow_returning"
         r["stands"] = stands
         rd.confirm_json = json.dumps(r, sort_keys=True)
         price, bonus = int(rd.price), int(rd.bonus)
-        self._release(d, price + bonus)
+        self._release(d, price, bonus)
         if not stands:
             self._return(d, price)
             if bonus:  # the read did not stand after all: the dismissed disputer gets the stake back
                 self._credit(Address(rd.disputed_by), bonus)
-            rd.state = REVERTED
+            rd.state = RETURNED if late else REVERTED
             self._log(d, "reverted", read=rd.id, code=r.get("code", ""), to="budget" if d.state == "open" else "sponsor")
-            return REVERTED
-        amount = price + bonus
-        rd.host_share = u256(amount)
+            return rd.state
+        rd.host_share = u256(price if d.escrow else price + bonus)  # a USDC deal pays the GEN stake beside its price
         wallet = f.get("wallet", "")
         if _wallet_ok(wallet):
-            rd.host_wallet = wallet
-            self._credit(Address(wallet), amount)
-            d.paid_total = _plus(d.paid_total, amount)
-            rd.state = PAID
+            self._to_show(d, rd, wallet)
         else:
-            self.held_total = _plus(self.held_total, amount)
+            self.held_total = _plus(self.held_total, self._held_gen(d, rd))
             rd.state = AWAITING_WALLET
         self._log(d, "confirmed", read=rd.id, state=rd.state)
         return rd.state
+
+    def _to_show(self, d: Deal, rd: Read, wallet: str) -> None:
+        rd.host_wallet = wallet
+        self._pay(d, rd, wallet, int(rd.host_share))
+        if d.escrow and int(rd.bonus):
+            self._credit(Address(wallet), int(rd.bonus))
+        d.paid_total = _plus(d.paid_total, int(rd.host_share))
+        rd.state = PAID
 
     @gl.public.write
     def dispute(self, read_id: str) -> str:
@@ -890,22 +1050,15 @@ class ReadProof(_Contract):
         staking 10% of its price from their deposit; once per read. Validators make the whole ruling again, now.
         Upheld: the disputer gets the stake back plus 10% of the price, the rest returns to the deal (or the sponsor).
         Dismissed: the stake is paid to the show with the price. Returns "UPHELD" or "DISMISSED"."""
-        rd = self._read(read_id)
-        if rd.state != HELD:
-            raise _Err("Only a read waiting for confirmation can be disputed")
+        rd = self._read(read_id, HELD)
         if rd.disputed_by:
             raise _Err("This read has been disputed already")
         d = self.deals[rd.deal_id]
-        stake = int(rd.price) // _STAKE_DIVISOR
+        self._on_time(d)
+        stake = _ESCROW_STAKE if d.escrow else int(rd.price) // _STAKE_DIVISOR
         sender = gl.message.sender_address
         self._take(sender, stake, check=True)
-        feed, apple_id, guid, brand, code = d.feed, d.apple_id, rd.guid, d.brand, d.code
-        pts, start, end = json.loads(d.points_json), d.start, d.end
-
-        def again() -> str:
-            return json.dumps(read_delivery(feed, apple_id, guid, brand, code, pts, start, end), sort_keys=True)
-
-        r = json.loads(gl.vm.run_nondet(again, _validator(again)))
+        r = self._reading(d, rd.guid)
         if r["state"] == "error" or (r["state"] == "ok" and r["verdict"] == UNCLEAR):
             raise _Err("The episode could not be read again right now; nothing was staked")
         self._take(sender, stake)
@@ -914,14 +1067,14 @@ class ReadProof(_Contract):
         rd.dispute_json = json.dumps(r, sort_keys=True)
         if r["state"] == "ok" and r["verdict"] == DELIVERED:
             rd.bonus = _plus(rd.bonus, stake)
-            d.reserved = _plus(d.reserved, stake)
-            self.reserved_total = _plus(self.reserved_total, stake)
+            self._move(d, stake=stake)  # held with the price
             self._log(d, "dispute_dismissed", read=rd.id)
             return "DISMISSED"
         price = int(rd.price)
         bounty = price * _BOUNTY_PERCENT // 100
         self._release(d, price)
-        self._credit(sender, stake + bounty)
+        self._credit(sender, stake)
+        self._pay(d, rd, sender.as_hex, bounty, "bounty")
         self._return(d, price - bounty)
         rd.state = DISPUTED
         self._log(d, "dispute_upheld", read=rd.id, code=r.get("code", "gone"))
@@ -930,10 +1083,9 @@ class ReadProof(_Contract):
     @gl.public.write
     def claim(self, read_id: str) -> str:
         """Anyone sends a held price once the show's feed declares one GenLayer wallet."""
-        rd = self._read(read_id)
-        if rd.state != AWAITING_WALLET:
-            raise _Err("This read is not waiting for a wallet")
+        rd = self._read(read_id, AWAITING_WALLET)
         d = self.deals[rd.deal_id]
+        self._on_time(d)
         feed = d.feed
 
         def wallet() -> str:
@@ -942,15 +1094,11 @@ class ReadProof(_Contract):
 
         r = json.loads(gl.vm.run_nondet(wallet, _validator(wallet)))
         if r["state"] != "ok":
-            raise _Err("The show's feed could not be read right now; try again")
+            raise _retry("The feed")
         if not _wallet_ok(r["wallet"]):
             raise _Err(f"{d.show}'s feed does not declare one GenLayer wallet yet")
-        amount = int(rd.host_share)
-        rd.host_wallet = r["wallet"]
-        self._credit(Address(r["wallet"]), amount)
-        self.held_total = _plus(self.held_total, -amount)
-        d.paid_total = _plus(d.paid_total, amount)
-        rd.state = PAID
+        self.held_total = _plus(self.held_total, -self._held_gen(d, rd))
+        self._to_show(d, rd, r["wallet"])
         self._log(d, "claimed", read=rd.id)
         return rd.host_wallet
 
@@ -963,29 +1111,23 @@ class ReadProof(_Contract):
         if _days(self._now()[:10]) <= _days(d.end) + _GRACE_DAYS:
             raise _Err(f"The deal takes episodes until {_date(_days(d.end) + _GRACE_DAYS)}")
         amount = int(d.budget)
-        d.budget = u256(0)
-        self.budgets_total = _plus(self.budgets_total, -amount)
-        self._credit(d.sponsor, amount)
-        d.returned_total = _plus(d.returned_total, amount)
+        self._move(d, -amount)
         d.state = "closed"
+        self._return(d, amount)
         self._log(d, "closed", returned=str(amount))
         return str(amount)
 
     @gl.public.write
     def reclaim(self, read_id: str) -> str:
         """A price still waiting for a wallet 90 days after its deal closed is credited back to the sponsor."""
-        rd = self._read(read_id)
-        if rd.state != AWAITING_WALLET:
-            raise _Err("This read is not waiting for a wallet")
+        rd = self._read(read_id, AWAITING_WALLET)
         d = self.deals[rd.deal_id]
-        if d.state != "closed":
-            raise _Err("The deal has not closed yet")
-        until = _date(_days(d.end) + _GRACE_DAYS + _HOLD_AFTER_DAYS)
-        if self._now()[:10] <= until:
-            raise _Err(f"The show's price is held until {until}")
-        amount = int(rd.host_share)
-        self.held_total = _plus(self.held_total, -amount)
-        self._credit(d.sponsor, amount)
+        until = d.refund_after or _date(_days(d.end) + _GRACE_DAYS + _HOLD_AFTER_DAYS)
+        if not self._late(d) if d.escrow else d.state != "closed" or self._now()[:10] <= until:
+            raise _Err(f"The show's price is held until {until} (and its deal closed)")
+        amount, gen = int(rd.host_share), self._held_gen(d, rd)  # a USDC price returns from ReadEscrow on Base
+        self.held_total = _plus(self.held_total, -gen)
+        self._credit(d.sponsor, gen)
         d.returned_total = _plus(d.returned_total, amount)
         rd.state = RETURNED
         self._log(d, "returned", read=rd.id)
@@ -1003,21 +1145,16 @@ class ReadProof(_Contract):
 
     @gl.public.view
     def get_deals(self, offset: int, limit: int) -> list:
-        start, count = max(int(offset), 0), max(min(int(limit), 100), 0)
-        return [self.deals[f"deal_{i}"] for i in range(start, min(int(self.deal_count), start + count))]
+        return _page(self.deals, "deal", self.deal_count, offset, min(int(limit), 100))
 
     @gl.public.view
     def get_reads(self, offset: int, limit: int) -> list:
-        start, count = max(int(offset), 0), max(min(int(limit), 200), 0)
-        return [self.reads[f"read_{i}"] for i in range(start, min(int(self.read_count), start + count))]
+        return _page(self.reads, "read", self.read_count, offset, min(int(limit), 200))
 
     @gl.public.view
-    def check_text(self, transcript: str, brand: str, code: str) -> str:
-        """How ReadProof matches a sponsor and a promo code in transcript text (no model): mentions, code found, passages."""
-        pat = brand_pattern(brand)
-        return json.dumps({"mentions": len(pat.findall(transcript)) if pat else 0,
-                           "code_found": (not code) or _alnum(code) in _alnum(transcript),
-                           "passages": passages(transcript, brand)})
+    def get_orders(self, offset: int, limit: int) -> list:
+        """USDC payment orders, oldest first: the relayer carries each to ReadEscrow.settle(escrow, id, to, amount)."""
+        return _page(self.orders, "order", self.order_count, offset, min(int(limit), 200))
 
     @gl.public.view
     def totals(self) -> str:

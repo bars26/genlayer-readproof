@@ -5,7 +5,7 @@ import os
 
 BRADBURY = os.environ.get("READPROOF_NETWORK") == "bradbury"
 if BRADBURY:
-    os.environ.setdefault("GENVM_VERSION", "v0.6.0-rc10")
+    os.environ.setdefault("GENVM_VERSION", "v0.6.0-rc16")
 
 CONTRACT_PATH = "contracts/read_proof.bradbury.py" if BRADBURY else "contracts/read_proof.py"
 

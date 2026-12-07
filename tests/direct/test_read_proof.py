@@ -395,7 +395,7 @@ def test_disputes_need_a_held_read_a_stake_and_a_readable_episode(direct_vm, dir
     assert _owed(c, direct_bob) == PRICE // 10
     _setup(direct_vm)
     c.confirm(read_id)
-    with direct_vm.expect_revert("Only a read waiting for confirmation"):
+    with direct_vm.expect_revert("not held"):
         c.dispute(read_id)
 
 
@@ -417,7 +417,6 @@ def _delivered_with_code(vm, deploy, sponsor, host_side):
 ])
 def test_confirmation_judges_the_sponsor_message_again(direct_vm, direct_deploy, direct_alice, direct_bob, setup, code):
     c, deal_id, read_id = _delivered_with_code(direct_vm, direct_deploy, direct_alice, direct_bob)
-    assert json.loads(c.check_text(NO_AD, "Gamut Podcast Network", "SHOW20"))["mentions"] == 1  # brand + code alone would pass
     _setup(direct_vm, **setup)
     assert c.confirm(read_id) == "reverted"
     r = json.loads(c.get_read(read_id).confirm_json)
@@ -528,7 +527,7 @@ def test_an_unclaimed_price_returns_to_the_sponsor_after_90_days(direct_vm, dire
     c, deal_id, read_id = _delivered(direct_vm, direct_deploy, direct_alice, direct_bob)
     _setup(direct_vm)
     c.confirm(read_id)
-    with direct_vm.expect_revert("has not closed yet"):
+    with direct_vm.expect_revert("and its deal closed"):
         c.reclaim(read_id)
     _at(direct_vm, "2026-12-15T00:00:00Z")
     c.close_deal(deal_id)
@@ -550,8 +549,15 @@ def test_withdraw_needs_something_credited(direct_vm, direct_deploy, direct_alic
 # --- pure helpers, through views -------------------------------------------------------------------------------------------
 
 
-def test_check_text_matches_brand_words_and_codes(deal):
-    c, _ = deal
-    r = json.loads(c.check_text("thanks to gamut-podcast network and Gamut Podcast Network! use code s h o w 2 0", "Gamut Podcast Network", "SHOW20"))
-    assert r["mentions"] == 2 and r["code_found"] is True and len(r["passages"]) == 1
-    assert json.loads(c.check_text("gamutpodcastnetwork", "Gamut Podcast Network", ""))["mentions"] == 0
+def test_brand_words_and_spaced_codes_are_matched_in_the_transcript(direct_vm, direct_deploy, direct_alice, direct_bob):
+    c, deal_id = _open(direct_vm, direct_deploy, direct_alice, code="SHOW20")
+    text = FILLER + "thanks to gamut-podcast network and Gamut Podcast Network! use code s h o w 2 0 " + FILLER
+    f = json.loads(c.get_read(_deliver(direct_vm, c, deal_id, direct_bob, transcript=_vtt(text))).reading_json)["facts"]
+    assert (f["mentions"], f["code_found"]) == (2, True)
+    other = _item(guid="ep-43", title="Episode 43: more", audio="https://cdn.example.fm/ep43.mp3")
+    apple = _apple([{"guid": GUID, "title": "Episode 42: the week", "released": "2026-11-20T08:00:00Z"},
+                    {"guid": "ep-43", "title": "Episode 43: more", "released": "2026-11-20T08:00:00Z", "track": 43}])
+    joined = _vtt(FILLER + "gamutpodcastnetwork, use code SHOW20 " + FILLER)
+    r = c.get_read(_deliver(direct_vm, c, deal_id, direct_bob, guid="ep-43", transcript=joined,
+                            feed=_feed([_item(), other]), apple=apple))
+    assert (r.verdict, r.code) == ("INELIGIBLE", "no_mention")

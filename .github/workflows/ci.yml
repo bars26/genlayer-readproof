@@ -16,7 +16,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Bradbury source is the Studio source with the Bradbury header
+        run: python scripts/bradbury_source.py --check
       - run: genvm-lint check contracts/read_proof.py
+      - run: genvm-lint check contracts/read_proof.bradbury.py
 
   test-direct:
     name: Direct Mode Tests
@@ -28,6 +31,38 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest tests/direct/ -v
+
+  test-direct-bradbury:
+    name: Direct Mode Tests (Bradbury Phase 3 runner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/gltest-direct/bundles-v2
+          key: genvm-manager-v0.6.0-rc16
+      # genlayer-test 0.30.2 reads the Bradbury Phase 3 runner (GenVM v0.4, py-genlayer:kzybg95x…) from genvm-manager v0.6.0-rc16.
+      - run: pip install "genlayer-test==0.30.2"
+      - run: python -m pytest tests/direct/ -v
+        env:
+          READPROOF_NETWORK: bradbury
+
+  escrow:
+    name: ReadEscrow (Foundry)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge build --sizes
+      - run: forge test -vv
 
   frontend:
     name: Frontend typecheck and build
