@@ -95,6 +95,8 @@ A few more rules on USDC deals:
 - No read is ordered within 2 days of the refund date (`escrow_returning`).
 - A deal may be **feed-only**, with no Apple id, for shows that are not on Apple.
 
+**Demo video (v2, 49 s):** https://youtu.be/LM43_tNhAQg
+
 **Live, end to end** ([REPRODUCTION-v2](docs/REPRODUCTION-v2.md), Studio
 [`0xeEEC…7774`](https://explorer-studio.genlayer.com/address/0xeEECd1f439A114005A004a615b37313965237774)):
 
