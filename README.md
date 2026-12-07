@@ -129,6 +129,10 @@ Bradbury validators (record in [`docs/bradbury/v2-run.json`](docs/bradbury/v2-ru
 - the relayer paid [0.25 USDC on Base](https://sepolia.basescan.org/tx/0x96f86a198c034dddd2789bc798969d98b4c8dc5a60249d1f3901be82e67c1e9b);
 - the books on both chains matched.
 
+**From the app, with MetaMask** ([`docs/ui-test-v2.json`](docs/ui-test-v2.json)): a sponsor wallet booked reads on the
+demo show in USDC (approve and open on Base, bind on Studio), submitted episode 1 from the feed reader (DELIVERED),
+confirmed it, and the app's relayer paid [0.25 USDC on Base](https://sepolia.basescan.org/tx/0xa2235c8561e1378e36c4e5084b065ddfa48e1046faa230b4e02cb9d9d18fde36).
+
 ## Why GenLayer
 
 - **Reading a transcript is a judgement.** "Want top 10 network reach? And a team that actually emails you back?" is

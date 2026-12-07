@@ -121,3 +121,12 @@ A sponsor funds an escrow and nothing binds it (or a show never delivers): the m
 
 **8. books after the relay**
 - books (after the relay) deal_0: Base holds 0.25 USDC; 1 order(s), 1 settled — match
+
+## Wallet test from the live app (MetaMask)
+
+- Book reads in USDC: approve 0.5 USDC to ReadEscrow on Base Sepolia: [0x0e7ed0f5…](https://sepolia.basescan.org/tx/0x0e7ed0f5db78459371db1e5cb6632fbbd2b4bbb455f24838460dd8cbb9e948cd)
+- Open the escrow (0.25 USDC x 2, refunds after 2027-01-06): [0x49cf343a…](https://sepolia.basescan.org/tx/0x49cf343a23f60537f8bf46141fca550c2a6766a81baae23616b2b7bb983c406e) — escrow deal 0x4037d1fcaa64fd7951c56ccd8587605aca6045aa955b8ae03ca9ecfa4e826492, court = the Studio contract
+- open_escrow_deal: validators read the escrow on Base and bind it: [0x69398bd6…](https://explorer-studio.genlayer.com/tx/0x69398bd640ec39f63a1fbabb6f91596bd1b6423aaf0109f79e36554f9c490722) — deal_2
+- deliver: the demo show's episode 1, picked from the feed in the app: [0x92d51577…](https://explorer-studio.genlayer.com/tx/0x92d515773283dfeaa45ea1dfc87a2fc53f5cb42f9c8779b6c7b967fe81578e0b) — read_4 DELIVERED
+- confirm: read again, paid to the wallet the feed declares: [0x24f7c0ed…](https://explorer-studio.genlayer.com/tx/0x24f7c0ed8359be925170df1eb8709d1ce3fa70542556f03be8062dbd1802ff6f) — read_4 paid, order_1: 0.25 USDC to 0xaeae…335d
+- The app asked the relayer (/api/relay); it settled order_1 from the escrow: [0xa2235c85…](https://sepolia.basescan.org/tx/0xa2235c8561e1378e36c4e5084b065ddfa48e1046faa230b4e02cb9d9d18fde36) — escrow balance 0.25 USDC = 0.5 - 0.25; 1 order settled

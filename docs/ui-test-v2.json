@@ -1,0 +1,15 @@
+{
+  "app": "https://readproof-bars26-mfy4xq0mo-bars26s-projects.vercel.app (Vercel preview of v2-escrow)",
+  "wallet": "0x4F80B5c475fcEd34fc9A07FfCcF39E1Adc1406bf (MetaMask)",
+  "network": "studio",
+  "contract": "0xeEECd1f439A114005A004a615b37313965237774",
+  "date": "2026-12-07",
+  "steps": [
+    { "what": "Book reads in USDC: approve 0.5 USDC to ReadEscrow on Base Sepolia", "network": "base", "tx": "0x0e7ed0f5db78459371db1e5cb6632fbbd2b4bbb455f24838460dd8cbb9e948cd" },
+    { "what": "Open the escrow (0.25 USDC x 2, refunds after 2027-01-06)", "network": "base", "tx": "0x49cf343a23f60537f8bf46141fca550c2a6766a81baae23616b2b7bb983c406e", "note": "escrow deal 0x4037d1fcaa64fd7951c56ccd8587605aca6045aa955b8ae03ca9ecfa4e826492, court = the Studio contract" },
+    { "what": "open_escrow_deal: validators read the escrow on Base and bind it", "network": "studio", "tx": "0x69398bd640ec39f63a1fbabb6f91596bd1b6423aaf0109f79e36554f9c490722", "note": "deal_2" },
+    { "what": "deliver: the demo show's episode 1, picked from the feed in the app", "network": "studio", "tx": "0x92d515773283dfeaa45ea1dfc87a2fc53f5cb42f9c8779b6c7b967fe81578e0b", "note": "read_4 DELIVERED" },
+    { "what": "confirm: read again, paid to the wallet the feed declares", "network": "studio", "tx": "0x24f7c0ed8359be925170df1eb8709d1ce3fa70542556f03be8062dbd1802ff6f", "note": "read_4 paid, order_1: 0.25 USDC to 0xaeae…335d" },
+    { "what": "The app asked the relayer (/api/relay); it settled order_1 from the escrow", "network": "base", "tx": "0xa2235c8561e1378e36c4e5084b065ddfa48e1046faa230b4e02cb9d9d18fde36", "note": "escrow balance 0.25 USDC = 0.5 - 0.25; 1 order settled" }
+  ]
+}
