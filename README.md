@@ -39,7 +39,7 @@ records every episode a show publishes. ReadProof turns that into a contract:
    proofs) or a "GenLayer wallet: 0x…" line in its description; until it does, the price is **held** for it and anyone
    can send it once the wallet appears. GEN leaves the contract only through `withdraw()`, to the caller.
 
-**Live app:** [readproof-bars26.vercel.app](https://readproof-bars26.vercel.app). Paste any show's feed (or pick an
+**Try it in 5 minutes:** [docs/TRY-IT.md](docs/TRY-IT.md). **Live app:** [readproof-bars26.vercel.app](https://readproof-bars26.vercel.app). Paste any show's feed (or pick an
 example) to see, without a wallet, its latest episodes, whether Apple lists them, their transcripts, and where a
 sponsor is named; then book reads or submit an episode with MetaMask on GenLayer Studio and **Test GEN** from the header.
 
